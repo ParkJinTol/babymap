@@ -20,18 +20,26 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const dist = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r; const s = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(s)); };
 const fmt = k => k < 1 ? Math.round(k * 1000) + 'm' : k.toFixed(1) + 'km';
 
-/* ---------- 광고 ---------- */
-if (CFG.ADSENSE_CLIENT && CFG.ADSENSE_SLOT) {
+/* ---------- 광고 ----------
+   광고 영역(하단)에 애드센스 광고 칸을 넣어요.
+   - 애드센스 승인 전에는 광고가 비어 있고 안내 문구만 보여요.
+   - 승인 후 config.js에 ADSENSE_SLOT(광고 단위 번호)을 넣으면 그 광고 단위로 표시돼요. */
+if (CFG.ADSENSE_CLIENT) {
   if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
     const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
     s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(CFG.ADSENSE_CLIENT);
     document.head.appendChild(s);
   }
   const ins = document.createElement('ins');
-  ins.className = 'adsbygoogle'; ins.dataset.adClient = CFG.ADSENSE_CLIENT; ins.dataset.adSlot = CFG.ADSENSE_SLOT;
+  ins.className = 'adsbygoogle'; ins.dataset.adClient = CFG.ADSENSE_CLIENT;
+  if (CFG.ADSENSE_SLOT) ins.dataset.adSlot = CFG.ADSENSE_SLOT;
   ins.dataset.adFormat = 'horizontal'; ins.dataset.fullWidthResponsive = 'true';
-  $('adbar').replaceChildren(ins);
-  (window.adsbygoogle = window.adsbygoogle || []).push({});
+  if (CFG.ADSENSE_TEST) ins.dataset.adtest = 'on';
+  $('adbar').appendChild(ins);
+  try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+  const ph = $('adbar').querySelector('.ph');
+  const watch = () => { const st = ins.getAttribute('data-ad-status'); if (st === 'filled') { if (ph) ph.remove(); } else if (ph) { ph.textContent = st === 'unfilled' ? '광고 영역 (아직 표시할 광고가 없어요 · 애드센스 승인 후 채워져요)' : '광고 영역 (애드센스 연결됨 · 승인 후 광고가 표시돼요)'; } };
+  watch(); new MutationObserver(watch).observe(ins, { attributes: true, attributeFilter: ['data-ad-status'] });
 }
 
 /* ---------- 데이터 ---------- */
