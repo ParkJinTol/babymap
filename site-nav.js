@@ -95,10 +95,7 @@
     var hiddenHeader = !header || header.closest('[hidden]');
     if (hiddenHeader) { btn.classList.add('pjn-float'); if (btn.parentNode !== document.body) document.body.appendChild(btn); }
     else { btn.classList.remove('pjn-float'); if (btn.parentNode !== header) header.insertBefore(btn, header.firstChild); }
-    // 머리말 오른쪽 끝에 '홈 화면에 추가' 버튼
-    var host = hiddenHeader ? null : header;
-    if (host && inst.parentNode !== host) host.appendChild(inst);
-    if (!host && inst.parentNode) inst.remove();
+    // '홈 화면에 추가'는 세 줄 메뉴 안에서만 보여요
   }
   place(); refreshInstall();
   // 로그인 후에 머리말이 나타나는 페이지(우리 달력)도 따라가요
