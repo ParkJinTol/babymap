@@ -259,6 +259,7 @@ let sugg = [], active = -1, sugT = null, sugSeq = 0;
 const box = $('places'), qEl = $('q');
 function closeSugg() { box.hidden = true; box.innerHTML = ''; sugg = []; active = -1; qEl.setAttribute('aria-expanded', 'false'); qEl.removeAttribute('aria-activedescendant'); }
 function drawSugg(hint) {
+  if (tap) return;
   if (!sugg.length) { if (hint) { box.innerHTML = `<li class="hint">${esc(hint)}</li>`; box.hidden = false; } else closeSugg(); return; }
   box.innerHTML = sugg.map((p, i) => {
     const tag = p.c ? `<span class="kind" style="background:${CATS[p.c].hex}">${esc(CATS[p.c].label)}</span>` : '';
@@ -269,8 +270,11 @@ function drawSugg(hint) {
 }
 function pickSugg(i) {
   const p = sugg[i]; if (!p) return;
+  clearTimeout(sugT); sugSeq++; // 늦게 도착한 추천 결과가 덮어쓰지 않게
+  // 한글 입력 조합을 먼저 끝내고(키보드 내리기) 값을 바꿔요. 조합 중이면 고른 값이 덮어써질 수 있어요.
+  if (mq.matches || document.activeElement === qEl && qEl.matches(':focus') && navigator.maxTouchPoints) qEl.blur();
   qEl.value = p.name; closeSugg();
-  if (mq.matches) qEl.blur(); // 휴대폰 키보드 내리기
+  setTimeout(() => { if (qEl.value !== p.name) qEl.value = p.name; }, 60);
   if (p.c) { if (map) { map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); } setRef(p.lat, p.lng, p.name); openPop({ ...p.row, c: p.c }); }
   else goTo(p);
 }
@@ -315,9 +319,23 @@ qEl.addEventListener('keydown', e => {
   else if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); pickSugg(active >= 0 ? active : 0); }
   else if (e.key === 'Escape') { e.preventDefault(); closeSugg(); }
 });
-box.addEventListener('mousedown', e => e.preventDefault()); // 클릭할 때 입력창 포커스 유지
-box.addEventListener('click', e => { const b = e.target.closest('.opt'); if (b) pickSugg(+b.dataset.i); });
-qEl.addEventListener('blur', () => setTimeout(closeSugg, 150));
+// 추천어 선택: 손가락을 떼는 순간 처리해요.
+// (한글 입력이 확정되면서 목록이 다시 그려져도 고른 항목을 놓치지 않도록, 누른 시점의 목록을 기억해요)
+let tap = null;
+box.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  e.preventDefault(); // 입력창 포커스 유지
+  tap = { item: sugg[+b.dataset.i], x: e.clientX, y: e.clientY, id: e.pointerId };
+});
+box.addEventListener('pointermove', e => { if (tap && e.pointerId === tap.id && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap = null; });
+box.addEventListener('pointercancel', () => { tap = null; });
+box.addEventListener('pointerup', e => {
+  if (!tap || e.pointerId !== tap.id) return;
+  const item = tap.item; tap = null; e.preventDefault();
+  if (item) { sugg = [item]; pickSugg(0); }
+});
+box.addEventListener('click', e => { if (e.detail === 0) { const b = e.target.closest('.opt'); if (b) pickSugg(+b.dataset.i); } }); // 키보드·보조기기용
+qEl.addEventListener('blur', () => setTimeout(() => { if (!tap) closeSugg(); }, 250));
 $('sf').addEventListener('submit', e => {
   e.preventDefault();
   const q = qEl.value.trim(); if (!q) return;
@@ -341,7 +359,7 @@ function fitSugg() {
 mq.addEventListener('change', () => { placeSearch(); closePop(); });
 placeSearch();
 qEl.addEventListener('focus', () => { document.body.classList.add('typing'); fitSugg(); });
-qEl.addEventListener('blur', () => setTimeout(() => document.body.classList.remove('typing'), 200));
+qEl.addEventListener('blur', () => setTimeout(() => { document.body.classList.remove('typing'); if (scrollY) scrollTo(0, 0); }, 250));
 window.visualViewport && visualViewport.addEventListener('resize', fitSugg);
 addEventListener('resize', fitSugg);
 $('locate').onclick = () => {

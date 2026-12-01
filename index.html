@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="수유실, 기저귀 교환대, 야간 소아진료 기관을 한 지도에서 찾는 아기랑 지도">
 <link rel="icon" type="image/png" href="assets/icon-128.png">
 <link rel="apple-touch-icon" href="assets/icon-512.png">
@@ -125,6 +125,7 @@ aside>*{flex-shrink:0}
 .ref-pin::before{content:"";position:absolute;left:50%;bottom:0;width:18px;height:18px;margin-left:-9px;background:#f2a900;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .ref-pin .lbl{bottom:38px;background:#2b2630;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .chips .chip b{white-space:nowrap}
+button,a,input,.chip,.opt{touch-action:manipulation;-webkit-tap-highlight-color:rgba(0,0,0,.08)}
 .mtop{display:none}
 .sheet{display:none}
 @media(max-width:700px){
@@ -137,7 +138,7 @@ aside>*{flex-shrink:0}
  .sheet .pop{width:auto;max-width:none;box-shadow:none;border:0;padding:0 40px 0 0;background:none;color:var(--ink);transform:none;font-size:15px}
  .sheet .pop .x{width:40px;height:40px;font-size:24px}
  .sheet .pop a{display:inline-flex;align-items:center;min-height:40px}
- body.typing .adbar,body.typing .sheet{display:none!important}
+ body.typing .adbar{visibility:hidden}body.typing .sheet{display:none!important}
 }
 </style>
 </head>
