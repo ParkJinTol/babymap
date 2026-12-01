@@ -116,7 +116,7 @@ function renderList() {
   $('listTitle').textContent = ref ? '기준점에서 가까운 곳' : '지도 가운데에서 가까운 곳';
   const near = points.map(p => ({ p, d: dist(base, p) })).sort((a, b) => a.d - b.d).slice(0, 30);
   if (!near.length) { $('list').innerHTML = `<li class="help" style="padding:8px">${geoBusy ? '이 동네 위치를 찾는 중이에요…' : '이 근처에 표시할 곳이 없어요. 지도를 옮기거나 확대해 보세요.'}</li>`; return; }
-  $('list').innerHTML = near.map(({ p, d }, i) => `<li><button data-i="${i}"><span class="dot" style="background:${CATS[p.c].color}"></span><span class="nm">${esc(p.n)}</span><span class="km">${fmt(d)}</span><span class="ad">${esc(p.a)}</span></button></li>`).join('');
+  $('list').innerHTML = near.map(({ p, d }, i) => `<li><button data-i="${i}" title="${esc(p.n + (p.a ? ' · ' + p.a : ''))}"><span class="dot" style="background:${CATS[p.c].color}"></span><span class="nm">${esc(p.n)}</span><span class="km">${fmt(d)}</span><span class="ad">${esc(p.a)}</span></button></li>`).join('');
   $('list').onclick = e => { const b = e.target.closest('button'); if (!b || !map) return; const p = near[+b.dataset.i].p; map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); openPop(p); };
 }
 function fitAll() {
@@ -176,7 +176,7 @@ $('chips').addEventListener('click', e => { const b = e.target.closest('.chip');
 function showPlaces(list) {
   const box = $('places');
   if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
-  box.innerHTML = list.map((p, i) => `<li><button type="button" data-i="${i}">${esc(p.name)}<small>${esc(p.addr)}</small></button></li>`).join('');
+  box.innerHTML = list.map((p, i) => `<li><button type="button" data-i="${i}" title="${esc(p.name + (p.addr ? ' · ' + p.addr : ''))}"><b>${esc(p.name)}</b><small>${esc(p.addr)}</small></button></li>`).join('');
   box.hidden = false;
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return; const p = list[+b.dataset.i]; box.hidden = true; goTo(p); };
 }

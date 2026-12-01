@@ -69,9 +69,10 @@ li .km{white-space:nowrap;font-size:14px;color:var(--mute);font-variant-numeric:
 .link{border:0;background:none;color:var(--hosp);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:6px 0;min-height:32px}
 .sf{display:flex;gap:8px}.sf input{flex:1}
 .places{list-style:none;margin:-8px 0 0;padding:6px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
-.places button{width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:8px;border-radius:8px;cursor:pointer;min-height:44px}
-.places button:hover{background:var(--panel)}.places small{display:block;color:var(--mute);font-size:13px}
-.status{font-size:13px;color:var(--mute);min-height:1.2em}
+.places button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:8px;border-radius:8px;cursor:pointer;min-height:44px}
+.places b,.places small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.places small{font-weight:400}
+.places button:hover{background:var(--panel)}.places small{color:var(--mute);font-size:13px}
+.status{overflow-wrap:anywhere;font-size:13px;color:var(--mute);min-height:1.2em}
 .pop{position:relative;background:#fff;color:#2b2630;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:12px 34px 12px 14px;font:14px/1.5 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:280px;transform:translateY(-18px)}
 .pop::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fff}
 .pop .x{position:absolute;top:4px;right:4px;border:0;background:none;font-size:18px;color:#888;cursor:pointer;width:30px;height:30px}
