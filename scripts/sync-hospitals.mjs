@@ -64,8 +64,13 @@ const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null
 const inKorea = (lat, lng) => lat > 32 && lat < 39.5 && lng > 124 && lng < 132.5;
 
 // 심평원 진료과목별 목록
+// 진료과목만 등록한 일반 의원은 빼고, 이름에 전문 분야가 드러나는 의원 + 병원급 이상만 남겨요
+const FOCUS = { '11': /소아|아동|어린이|키즈|아이/, '10': /산부인과|여성|산과|부인과|우먼|맘|모아|레이디/ };
+const BIG = /^(상급종합|종합병원|병원)$/;
 async function hira(code, label) {
-  const list = await getAll(HIRA, { dgsbjtCd: code }, label);
+  const all = await getAll(HIRA, { dgsbjtCd: code }, label);
+  const list = all.filter(o => (FOCUS[code] && FOCUS[code].test(o.yadmNm || '')) || BIG.test(o.clCdNm || ''));
+  console.log(`${label}: 전문 의원·병원급 ${list.length}곳만 사용 (전체 ${all.length}곳)`);
   const seen = new Set(), out = [];
   for (const o of list) {
     const lat = num(o.YPos ?? o.yPos), lng = num(o.XPos ?? o.xPos);
