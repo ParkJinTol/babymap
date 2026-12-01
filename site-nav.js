@@ -32,7 +32,7 @@
     '.pjn-item b{display:block;font-size:16px}.pjn-item small{display:block;color:#6f6876;font-size:13px}' +
     '@media (prefers-reduced-motion:reduce){.pjn-panel,.pjn-dim{transition:none}}' +
     '.pjn-inst{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1.5px solid currentColor;background:transparent;color:inherit;font:600 13px/1 "Pretendard","Apple SD Gothic Neo",sans-serif;cursor:pointer;white-space:nowrap;flex:none;margin-left:auto}' +
-    '.pjn-inst[hidden]{display:none}.pjn-inst svg{width:16px;height:16px}' +
+    '.pjn-inst[hidden]{display:none}.pjn-inst svg{width:16px;height:16px}@media(max-width:380px){.pjn-inst .lb{display:none}.pjn-inst{padding:0 9px}}' +
     '.pjn-add{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:0;background:#2b2630;color:#fff;font:600 15px/1.2 inherit;cursor:pointer;margin-top:8px}' +
     '.pjn-add[hidden]{display:none}' +
     '.pjn-ios{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10000;background:#fff;color:#2b2630;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.3);padding:18px 18px 14px;font:15px/1.55 "Pretendard","Apple SD Gothic Neo",sans-serif}' +
@@ -55,20 +55,29 @@
   document.body.appendChild(wrap);
   var dim = wrap.querySelector('.pjn-dim'), panel = wrap.querySelector('.pjn-panel'), addBtn = wrap.querySelector('.pjn-add');
   var inst = document.createElement('button');
-  inst.type = 'button'; inst.className = 'pjn-inst'; inst.hidden = true;
-  inst.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>홈 화면에 추가';
-  function canInstall() { return !standalone && (!!deferred || isIOSSafari); }
+  inst.type = 'button'; inst.className = 'pjn-inst'; inst.hidden = true; inst.setAttribute('aria-label', '홈 화면에 추가');
+  inst.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lb">홈 화면에 추가</span>';
+  function canInstall() { return !standalone; }   // 홈 화면 앱으로 연 게 아니면 항상 보여요
   function refreshInstall() { var ok = canInstall(); inst.hidden = !ok; addBtn.hidden = !ok; }
-  function iosGuide() {
+  var inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(ua);
+  var isSamsung = /SamsungBrowser/i.test(ua);
+  function guide() {
     var share = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
+    var B = function (s) { return '<b style="display:inline;font-size:inherit">' + s + '</b>'; };
+    var steps;
+    if (inApp) steps = '<li>지금은 앱 안의 브라우저라서 바로 추가할 수 없어요.</li><li>오른쪽 위(또는 아래) ' + B('⋮ / 공유') + ' 메뉴에서 ' + B(isIOS ? 'Safari로 열기' : '다른 브라우저로 열기') + '를 누르세요.</li><li>열린 화면에서 이 버튼을 다시 누르세요.</li>';
+    else if (isIOS && !isIOSSafari) steps = '<li>아이폰은 ' + B('Safari') + '에서만 홈 화면에 추가할 수 있어요.</li><li>이 주소를 Safari로 열고 공유 버튼 ' + share + ' → ' + B('홈 화면에 추가') + '를 누르세요.</li>';
+    else if (isIOS) steps = '<li>아래쪽(또는 주소창 옆) 공유 버튼 ' + share + ' 을 누르세요.</li><li>목록을 올려 ' + B('홈 화면에 추가') + '를 누르세요.</li><li>오른쪽 위 ' + B('추가') + '를 누르면 끝!</li>';
+    else if (isSamsung) steps = '<li>아래쪽 ' + B('≡ 메뉴') + '를 누르세요.</li><li>' + B('현재 페이지 추가') + ' → ' + B('홈 화면') + '을 누르세요.</li>';
+    else steps = '<li>오른쪽 위 ' + B('⋮') + ' 메뉴를 누르세요.</li><li>' + B('홈 화면에 추가') + ' 또는 ' + B('앱 설치') + '를 누르세요.</li><li>' + B('설치/추가') + '를 누르면 끝!</li>';
     var box = document.createElement('div'); box.className = 'pjn-ios'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '홈 화면에 추가하는 방법');
-    box.innerHTML = '<b>홈 화면에 추가하기</b><ol><li>아래쪽(또는 주소창 옆) 공유 버튼 ' + share + ' 을 누르세요.</li><li>목록을 올려 <b style="display:inline;font-size:inherit">홈 화면에 추가</b>를 누르세요.</li><li>오른쪽 위 <b style="display:inline;font-size:inherit">추가</b>를 누르면 끝!</li></ol><button type="button">알겠어요</button>';
+    box.innerHTML = '<b>홈 화면에 추가하기</b><ol>' + steps + '</ol><button type="button">알겠어요</button>';
     document.body.appendChild(box); box.querySelector('button').focus();
     box.querySelector('button').addEventListener('click', function () { box.remove(); });
   }
   function doInstall() {
     if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null; refreshInstall(); }); }
-    else if (isIOSSafari) iosGuide();
+    else guide();   // 브라우저가 바로 설치를 지원하지 않으면 방법을 안내
   }
   inst.addEventListener('click', doInstall);
   addBtn.addEventListener('click', function () { close(); doInstall(); });
