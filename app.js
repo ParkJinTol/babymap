@@ -22,9 +22,11 @@ const fmt = k => k < 1 ? Math.round(k * 1000) + 'm' : k.toFixed(1) + 'km';
 
 /* ---------- 광고 ---------- */
 if (CFG.ADSENSE_CLIENT && CFG.ADSENSE_SLOT) {
-  const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
-  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(CFG.ADSENSE_CLIENT);
-  document.head.appendChild(s);
+  if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
+    const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(CFG.ADSENSE_CLIENT);
+    document.head.appendChild(s);
+  }
   const ins = document.createElement('ins');
   ins.className = 'adsbygoogle'; ins.dataset.adClient = CFG.ADSENSE_CLIENT; ins.dataset.adSlot = CFG.ADSENSE_SLOT;
   ins.dataset.adFormat = 'horizontal'; ins.dataset.fullWidthResponsive = 'true';
