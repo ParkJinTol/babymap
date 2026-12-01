@@ -71,7 +71,7 @@ function compact(o) {
   return {
     n: pick(o, [/RSTRM_NM|TOILET_NM|화장실명/i, /^(?!.*ADDR).*_NM$/i]) || '공중화장실',
     a: pick(o, [/ROAD_NM_ADDR|도로명/i, /LOTNO_ADDR|지번/i, /ADDR|주소/i]),
-    h: pick(o, [/OPN.*(HR|HOUR|TM|TIME)|개방시간/i]),
+    h: (() => { const v = pick(o, [/OPN_HR_DTL|개방시간상세/i, /OPN.*(HR|HOUR|TM|TIME)|개방시간/i]); return /^\d+$/.test(v) ? '' : v; })(),
     p: pick(o, [/TELNO|TEL|전화/i]),
     x: pick(o, [/DIAP.*(PLC|LOC|PSTN)|기저귀.*(장소|위치)/i]),
     lat: lat > 32 && lat < 39.5 ? lat : null,
