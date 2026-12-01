@@ -374,7 +374,7 @@ function startPick() {
   if (!map) return;
   picking = true; closePop(); stopPickUI();
   const bar = document.createElement('div'); bar.className = 'pickbar'; bar.id = 'pickbar';
-  bar.innerHTML = '<p>지도를 움직여 <b>+</b> 를 원하는 곳에 맞추거나, 그곳을 바로 눌러 주세요.</p><div><button type="button" class="btn" id="pickOk">여기로 정하기</button><button type="button" class="btn ghost" id="pickNo">취소</button></div>';
+  bar.innerHTML = '<p><b>+</b> 를 원하는 곳에 맞추거나 그곳을 눌러 주세요</p><div><button type="button" class="btn" id="pickOk">여기로</button><button type="button" class="btn ghost" id="pickNo">취소</button></div>';
   const cross = document.createElement('div'); cross.className = 'pickcross'; cross.id = 'pickcross'; cross.setAttribute('aria-hidden', 'true');
   for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'wheel']) bar.addEventListener(ev, e => e.stopPropagation());
   $('map').append(bar, cross);
