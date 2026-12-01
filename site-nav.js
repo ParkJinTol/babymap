@@ -3,6 +3,14 @@
    사용법: <script src="/babymap/site-nav.js" defer></script> */
 (function () {
   if (window.__siteNav) return; window.__siteNav = true;
+  /* ----- 홈 화면에 추가 ----- */
+  var deferred = null;
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var ua = navigator.userAgent;
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isIOSSafari = isIOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|KAKAOTALK|NAVER|Instagram|FBAN/.test(ua);
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; refreshInstall(); });
+  window.addEventListener('appinstalled', function () { deferred = null; standalone = true; refreshInstall(); });
   var SITES = [
     { name: '아기랑 지도', desc: '수유실·기저귀 교환대·소아과 지도', href: '/babymap/', icon: '/babymap/assets/icon-128.png' },
     { name: '우리 달력', desc: '부부 공유 달력', href: '/uri-calendar/', icon: '/uri-calendar/icons/icon-192.png' }
@@ -22,7 +30,14 @@
     '.pjn-item:hover{background:#f6f1ec}.pjn-item[aria-current=page]{background:#fdeceb}' +
     '.pjn-item img{width:40px;height:40px;border-radius:10px;flex:none}' +
     '.pjn-item b{display:block;font-size:16px}.pjn-item small{display:block;color:#6f6876;font-size:13px}' +
-    '@media (prefers-reduced-motion:reduce){.pjn-panel,.pjn-dim{transition:none}}';
+    '@media (prefers-reduced-motion:reduce){.pjn-panel,.pjn-dim{transition:none}}' +
+    '.pjn-inst{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1.5px solid currentColor;background:transparent;color:inherit;font:600 13px/1 "Pretendard","Apple SD Gothic Neo",sans-serif;cursor:pointer;white-space:nowrap;flex:none;margin-left:auto}' +
+    '.pjn-inst[hidden]{display:none}.pjn-inst svg{width:16px;height:16px}' +
+    '.pjn-add{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:0;background:#2b2630;color:#fff;font:600 15px/1.2 inherit;cursor:pointer;margin-top:8px}' +
+    '.pjn-add[hidden]{display:none}' +
+    '.pjn-ios{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10000;background:#fff;color:#2b2630;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.3);padding:18px 18px 14px;font:15px/1.55 "Pretendard","Apple SD Gothic Neo",sans-serif}' +
+    '.pjn-ios b{display:block;font-size:17px;margin-bottom:6px}.pjn-ios ol{margin:0 0 10px;padding-left:20px}.pjn-ios .ic{display:inline-block;vertical-align:-3px;width:18px;height:18px}' +
+    '.pjn-ios button{width:100%;min-height:44px;border-radius:12px;border:0;background:#f1ece7;color:#2b2630;font:600 15px/1 inherit;cursor:pointer}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var btn = document.createElement('button');
@@ -36,9 +51,27 @@
     SITES.map(function (s) {
       var cur = here.indexOf(s.href) === 0;
       return '<a class="pjn-item" href="' + s.href + '"' + (cur ? ' aria-current="page"' : '') + '><img src="' + s.icon + '" alt=""><span><b>' + s.name + '</b><small>' + s.desc + '</small></span></a>';
-    }).join('') + '</nav>';
+    }).join('') + '<button type="button" class="pjn-add" hidden>＋ 이 사이트를 홈 화면에 추가</button></nav>';
   document.body.appendChild(wrap);
-  var dim = wrap.querySelector('.pjn-dim'), panel = wrap.querySelector('.pjn-panel');
+  var dim = wrap.querySelector('.pjn-dim'), panel = wrap.querySelector('.pjn-panel'), addBtn = wrap.querySelector('.pjn-add');
+  var inst = document.createElement('button');
+  inst.type = 'button'; inst.className = 'pjn-inst'; inst.hidden = true;
+  inst.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>홈 화면에 추가';
+  function canInstall() { return !standalone && (!!deferred || isIOSSafari); }
+  function refreshInstall() { var ok = canInstall(); inst.hidden = !ok; addBtn.hidden = !ok; }
+  function iosGuide() {
+    var share = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
+    var box = document.createElement('div'); box.className = 'pjn-ios'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '홈 화면에 추가하는 방법');
+    box.innerHTML = '<b>홈 화면에 추가하기</b><ol><li>아래쪽(또는 주소창 옆) 공유 버튼 ' + share + ' 을 누르세요.</li><li>목록을 올려 <b style="display:inline;font-size:inherit">홈 화면에 추가</b>를 누르세요.</li><li>오른쪽 위 <b style="display:inline;font-size:inherit">추가</b>를 누르면 끝!</li></ol><button type="button">알겠어요</button>';
+    document.body.appendChild(box); box.querySelector('button').focus();
+    box.querySelector('button').addEventListener('click', function () { box.remove(); });
+  }
+  function doInstall() {
+    if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null; refreshInstall(); }); }
+    else if (isIOSSafari) iosGuide();
+  }
+  inst.addEventListener('click', doInstall);
+  addBtn.addEventListener('click', function () { close(); doInstall(); });
 
   function open() { dim.hidden = panel.hidden = false; requestAnimationFrame(function () { document.documentElement.classList.add('pjn-open'); }); btn.setAttribute('aria-expanded', 'true'); panel.querySelector('a').focus(); }
   function close() { document.documentElement.classList.remove('pjn-open'); btn.setAttribute('aria-expanded', 'false'); setTimeout(function () { dim.hidden = panel.hidden = true; }, 220); btn.focus(); }
@@ -53,8 +86,12 @@
     var hiddenHeader = !header || header.closest('[hidden]');
     if (hiddenHeader) { btn.classList.add('pjn-float'); if (btn.parentNode !== document.body) document.body.appendChild(btn); }
     else { btn.classList.remove('pjn-float'); if (btn.parentNode !== header) header.insertBefore(btn, header.firstChild); }
+    // 머리말 오른쪽 끝에 '홈 화면에 추가' 버튼
+    var host = hiddenHeader ? null : header;
+    if (host && inst.parentNode !== host) host.appendChild(inst);
+    if (!host && inst.parentNode) inst.remove();
   }
-  place();
+  place(); refreshInstall();
   // 로그인 후에 머리말이 나타나는 페이지(우리 달력)도 따라가요
   if (header) new MutationObserver(place).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
 })();

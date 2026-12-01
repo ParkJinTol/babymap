@@ -1,0 +1,16 @@
+{
+  "name": "아기랑 지도",
+  "short_name": "아기랑 지도",
+  "description": "수유실·기저귀 교환대·소아과·산부인과·야간 소아진료를 한 지도에서",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffaf5",
+  "theme_color": "#ef6f6c",
+  "lang": "ko",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
