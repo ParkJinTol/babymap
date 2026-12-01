@@ -46,6 +46,12 @@ jobs:
           git pull --rebase origin main
           git push origin HEAD:main
 
+      - name: 새 버전이 바로 보이도록 파일 주소에 버전 붙이기
+        run: |
+          v="${GITHUB_SHA::7}"
+          sed -i "s#src=\"config.js\"#src=\"config.js?v=$v\"#; s#src=\"app.js\"#src=\"app.js?v=$v\"#" index.html
+          grep -n "js?v=" index.html
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
