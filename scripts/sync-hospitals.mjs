@@ -7,6 +7,8 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 const KEY = (process.env.DATA_GO_KR_KEY || '').trim();
 const DIR = new URL('../data/', import.meta.url);
 const HIRA = process.env.HIRA_BASE || 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList';
+const ER = process.env.ER_BASE || 'https://apis.data.go.kr/B552657/ErmctInfoInqireService/getEgytListInfoInqire';
+const PHARM = process.env.PHARM_BASE || 'https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire';
 const NMC = process.env.NMC_BASE || 'https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire';
 
 const readJson = async (n, f) => { try { return JSON.parse(await readFile(new URL(n, DIR), 'utf8')); } catch { return f; } };
@@ -107,13 +109,52 @@ async function night() {
   return out.filter(o => o.n);
 }
 
+
+// 요일별 진료시간 글자로 (월 09:00~18:00 · …)
+function timesOf(o) {
+  const times = []; let late = false, sun = false, hol = false;
+  for (let d = 1; d <= 8; d++) {
+    const s = hm(o[`dutyTime${d}s`]), c = hm(o[`dutyTime${d}c`]);
+    if (!s || !c) continue;
+    times.push(`${DAY[d]} ${s.slice(0, 2)}:${s.slice(2)}~${c.slice(0, 2)}:${c.slice(2)}`);
+    if (d <= 5 && (+c >= 2100 || +c < +s)) late = true;
+    if (d === 7) sun = true; if (d === 8) hol = true;
+  }
+  return { h: times.join(' · '), late, sun, hol };
+}
+const pt = o => { const lat = num(o.wgs84Lat), lng = num(o.wgs84Lon); return lat && lng && inKorea(lat, lng) ? { lat, lng } : { lat: null, lng: null }; };
+
+// 국립중앙의료원: 응급의료기관 (응급실). 소아전문응급센터·소아 진료 표시
+async function er() {
+  const list = await getAll(ER, {}, '응급실');
+  return list.filter(o => o.dutyName).map(o => {
+    const kid = /소아/.test((o.dutyEmclsName || '') + (o.dutyName || '') + (o.dutyEtc || ''));
+    return { n: o.dutyName, a: o.dutyAddr || '', p: o.dutyTel3 || o.dutyTel1 || '', h: '24시간 응급실',
+      x: [o.dutyEmclsName || '응급의료기관', kid ? '소아 응급진료' : '', o.dutyTel3 ? '응급실 직통 ' + o.dutyTel3 : ''].filter(Boolean).join(' · '), ...pt(o) };
+  });
+}
+
+// 국립중앙의료원: 약국 중 평일 21시 이후까지 또는 일요일·공휴일에 여는 곳
+async function pharm() {
+  const list = await getAll(PHARM, {}, '약국 전체', 1000);
+  const out = [];
+  for (const o of list) {
+    const t = timesOf(o);
+    if (!o.dutyName || !(t.late || t.sun || t.hol)) continue;
+    out.push({ n: o.dutyName, a: o.dutyAddr || '', p: o.dutyTel1 || '', h: t.h, x: [t.late ? '평일 늦게까지' : '', t.sun ? '일요일' : '', t.hol ? '공휴일' : ''].filter(Boolean).join(' · '), ...pt(o) });
+  }
+  return out;
+}
+
 async function main() {
   await mkdir(DIR, { recursive: true });
   if (!KEY) { console.log('DATA_GO_KR_KEY 없음, 건너뜀'); return; }
   const status = await readJson('status-hosp.json', {});
-  const jobs = [['peds', () => hira('11', '소아과')], ['obgy', () => hira('10', '산부인과')], ['night', night]];
+  const jobs = [['peds', () => hira('11', '소아과')], ['obgy', () => hira('10', '산부인과')], ['night', night], ['er', er], ['pharm', pharm]];
+  const only = (process.env.ONLY || '').split(',').filter(Boolean);
+  const run = only.length ? jobs.filter(([n]) => only.includes(n)) : jobs;
   let failed = 0;
-  for (const [name, fn] of jobs) {
+  for (const [name, fn] of run) {
     try {
       const rows = await fn();
       if (!rows.length) throw new Error('0건이라 기존 데이터를 그대로 둬요');
@@ -127,6 +168,6 @@ async function main() {
     }
   }
   await writeJson('status-hosp.json', status);
-  if (failed === jobs.length) process.exitCode = 1;
+  if (failed === run.length) process.exitCode = 1;
 }
 main();

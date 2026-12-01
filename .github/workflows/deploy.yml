@@ -53,8 +53,15 @@ jobs:
           SOOYUSIL_API_KEY: ${{ secrets.SOOYUSIL_API_KEY }}
         run: node scripts/sync-nurse.mjs
 
+      - name: 어린이 놀이시설 받기
+        id: sync4
+        if: github.event_name != 'push' || hashFiles('data/status-play.json') == ''
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/sync-play.mjs
+
       - name: 받은 데이터 저장
-        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped' || steps.sync3.outcome != 'skipped'
+        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped' || steps.sync3.outcome != 'skipped' || steps.sync4.outcome != 'skipped'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
