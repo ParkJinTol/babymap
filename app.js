@@ -227,6 +227,7 @@ qEl.addEventListener('input', () => {
   }), 250);
 });
 qEl.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return; // 한글 입력 조합 중에는 무시
   if (box.hidden || !sugg.length) { if (e.key === 'Escape') closeSugg(); return; }
   if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % sugg.length; drawSugg(); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + sugg.length) % sugg.length; drawSugg(); }
