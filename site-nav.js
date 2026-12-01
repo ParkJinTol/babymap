@@ -35,6 +35,8 @@
     '.pjn-inst[hidden]{display:none}.pjn-inst svg{width:16px;height:16px}@media(max-width:380px){.pjn-inst .lb{display:none}.pjn-inst{padding:0 9px}}' +
     '.pjn-add{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:0;background:#2b2630;color:#fff;font:600 15px/1.2 inherit;cursor:pointer;margin-top:8px}' +
     '.pjn-add[hidden]{display:none}' +
+    '.pjn-links{margin-top:auto;padding:12px 6px 0;border-top:1px solid #ece4dc;display:flex;flex-direction:column}' +
+    '.pjn-links a{display:flex;align-items:center;min-height:44px;color:#6f6876;font-size:14px;text-decoration:none;padding:0 4px;border-radius:10px}.pjn-links a:hover{background:#f6f1ec}' +
     '.pjn-ios{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10000;background:#fff;color:#2b2630;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.3);padding:18px 18px 14px;font:15px/1.55 "Pretendard","Apple SD Gothic Neo",sans-serif}' +
     '.pjn-ios b{display:block;font-size:17px;margin-bottom:6px}.pjn-ios ol{margin:0 0 10px;padding-left:20px}.pjn-ios .ic{display:inline-block;vertical-align:-3px;width:18px;height:18px}' +
     '.pjn-ios button{width:100%;min-height:44px;border-radius:12px;border:0;background:#f1ece7;color:#2b2630;font:600 15px/1 inherit;cursor:pointer}';
@@ -51,7 +53,8 @@
     SITES.map(function (s) {
       var cur = here.indexOf(s.href) === 0;
       return '<a class="pjn-item" href="' + s.href + '"' + (cur ? ' aria-current="page"' : '') + '><img src="' + s.icon + '" alt=""><span><b>' + s.name + '</b><small>' + s.desc + '</small></span></a>';
-    }).join('') + '<button type="button" class="pjn-add" hidden>＋ 이 사이트를 홈 화면에 추가</button></nav>';
+    }).join('') + '<button type="button" class="pjn-add" hidden>＋ 이 사이트를 홈 화면에 추가</button>' +
+    '<div class="pjn-links"><a href="/babymap/guide/">육아 외출 가이드</a><a href="/babymap/about.html">아기랑 지도 소개</a><a href="/babymap/privacy.html">개인정보처리방침</a></div></nav>';
   document.body.appendChild(wrap);
   var dim = wrap.querySelector('.pjn-dim'), panel = wrap.querySelector('.pjn-panel'), addBtn = wrap.querySelector('.pjn-add');
   var inst = document.createElement('button');

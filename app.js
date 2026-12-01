@@ -209,7 +209,7 @@ function renderChips() {
   $('chips').innerHTML =
     `<button class="chip tog" data-t="open" aria-pressed="${onlyOpen}">🕐 지금 문 연 곳</button>` +
     `<button class="chip tog" data-t="fav" aria-pressed="${onlyFav}">★ 즐겨찾기 <b>${favs.size}</b></button>` +
-    Object.entries(CATS).map(([k, c]) =>
+    Object.entries(CATS).filter(([k, c]) => !c.empty).map(([k, c]) => // 데이터가 아직 없는 분류(준비 중)는 숨겨요
     `<button class="chip" data-k="${k}" aria-pressed="${on[k]}" title="${c.empty ? '데이터 준비 중' : ''}"><span class="dot" style="background:${c.color}"></span>${esc(c.label)} <b>${c.empty ? '준비 중' : rows[k].length.toLocaleString()}</b></button>`).join('');
 }
 function renderList() {
