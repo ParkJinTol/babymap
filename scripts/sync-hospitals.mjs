@@ -1,0 +1,124 @@
+// 소아과 · 산부인과 · 야간/휴일 소아진료 데이터를 받아 data/*.json 으로 저장해요.
+// - 소아과, 산부인과 : 건강보험심사평가원_병원정보서비스 (진료과목 코드 11, 10)
+// - 야간·휴일 소아진료 : 국립중앙의료원_전국 병·의원 찾기 서비스 (소아청소년과 중 평일 20시 이후 또는 주말·공휴일 진료)
+// 인증키는 공중화장실과 같은 DATA_GO_KR_KEY 를 써요. (각 API를 공공데이터포털에서 활용신청해야 해요)
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+
+const KEY = (process.env.DATA_GO_KR_KEY || '').trim();
+const DIR = new URL('../data/', import.meta.url);
+const HIRA = process.env.HIRA_BASE || 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList';
+const NMC = process.env.NMC_BASE || 'https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire';
+
+const readJson = async (n, f) => { try { return JSON.parse(await readFile(new URL(n, DIR), 'utf8')); } catch { return f; } };
+const writeJson = (n, o) => writeFile(new URL(n, DIR), JSON.stringify(o));
+const kst = d => new Date(d.getTime() + 9 * 3600e3).toISOString().replace(/[-:T]/g, '').slice(0, 14);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// XML 응답을 간단히 객체 배열로 (item 단위)
+function parseXml(txt) {
+  const items = [...txt.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => {
+    const o = {}; for (const f of m[1].matchAll(/<([A-Za-z0-9_]+)>([\s\S]*?)<\/\1>/g)) o[f[1]] = f[2].replace(/<!\[CDATA\[|\]\]>/g, '').trim();
+    return o;
+  });
+  const total = +(txt.match(/<totalCount>(\d+)<\/totalCount>/)?.[1] ?? -1);
+  const code = txt.match(/<resultCode>([^<]*)<\/resultCode>/)?.[1];
+  const err = txt.match(/<returnAuthMsg>([^<]*)<\/returnAuthMsg>/)?.[1] || txt.match(/<errMsg>([^<]*)<\/errMsg>/)?.[1];
+  return { items, total, code, err, msg: txt.match(/<resultMsg>([^<]*)<\/resultMsg>/)?.[1] };
+}
+function findKey(o, key) { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === key) return v; const r = findKey(v, key); if (r !== undefined) return r; } return undefined; }
+function parseJson(txt) {
+  const j = JSON.parse(txt);
+  let items = findKey(j, 'item'); if (items && !Array.isArray(items)) items = [items];
+  return { items: items || [], total: +(findKey(j, 'totalCount') ?? -1), code: findKey(j, 'resultCode'), err: findKey(j, 'errMsg'), msg: findKey(j, 'resultMsg') };
+}
+async function get(url, label) {
+  for (let t = 1; ; t++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      const txt = await res.text();
+      const r = txt.trimStart().startsWith('<') ? parseXml(txt) : parseJson(txt);
+      if (r.err) throw new Error(`API 오류: ${r.err}`);
+      if (r.code != null && !['00', '0', '000'].includes(String(r.code))) throw new Error(`API 오류 ${r.code}: ${r.msg ?? ''}`);
+      return r;
+    } catch (e) {
+      const fatal = /SERVICE_KEY|NOT_REGISTERED|DEADLINE|ACCESS_DENIED|PERMISSION|등록되지|승인/i.test(e.message);
+      if (t >= 6 || fatal) throw e;
+      console.log(`  ${label} 재시도 ${t}/5: ${String(e.message).slice(0, 80)}`);
+      await sleep((process.env.FAST ? 10 : 5000) * t);
+    }
+  }
+}
+async function getAll(base, params, label, rows = 500) {
+  const out = []; let total = -1;
+  for (let page = 1; page < 400; page++) {
+    const q = new URLSearchParams({ serviceKey: KEY, pageNo: page, numOfRows: rows, _type: 'json', ...params });
+    const r = await get(`${base}?${q}`, `${label} ${page}쪽`);
+    if (page === 1) { total = r.total; console.log(`${label}: 전체 ${total}건, 항목: ${r.items[0] ? Object.keys(r.items[0]).join(', ') : '-'}`); }
+    out.push(...r.items);
+    if (!r.items.length || (total >= 0 && out.length >= total)) break;
+    await sleep(150);
+  }
+  return out;
+}
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+const inKorea = (lat, lng) => lat > 32 && lat < 39.5 && lng > 124 && lng < 132.5;
+
+// 심평원 진료과목별 목록
+async function hira(code, label) {
+  const list = await getAll(HIRA, { dgsbjtCd: code }, label);
+  const seen = new Set(), out = [];
+  for (const o of list) {
+    const lat = num(o.YPos ?? o.yPos), lng = num(o.XPos ?? o.xPos);
+    const k = (o.ykiho || '') + (o.yadmNm || '');
+    if (seen.has(k)) continue; seen.add(k);
+    out.push({ n: o.yadmNm || '', a: o.addr || '', p: o.telno || '', h: '', x: o.clCdNm || '', lat: lat && lng && inKorea(lat, lng) ? lat : null, lng: lat && lng && inKorea(lat, lng) ? lng : null });
+  }
+  return out.filter(o => o.n);
+}
+
+// 국립중앙의료원: 소아청소년과 중 야간(평일 20시 이후 종료) 또는 토·일·공휴일 진료
+const DAY = ['', '월', '화', '수', '목', '금', '토', '일', '공휴일'];
+const hm = v => (v && /^\d{3,4}$/.test(String(v))) ? String(v).padStart(4, '0') : null;
+async function night() {
+  const list = await getAll(NMC, { QD: 'D002' }, '야간·휴일 소아진료(소아청소년과 전체)');
+  const out = [];
+  for (const o of list) {
+    const times = []; let late = false, weekend = false;
+    for (let d = 1; d <= 8; d++) {
+      const s = hm(o[`dutyTime${d}s`]), c = hm(o[`dutyTime${d}c`]);
+      if (!s || !c) continue;
+      times.push(`${DAY[d]} ${s.slice(0, 2)}:${s.slice(2)}~${c.slice(0, 2)}:${c.slice(2)}`);
+      if (d <= 5 && +c >= 2000) late = true;
+      if (d >= 6) weekend = true;
+    }
+    if (!late && !weekend) continue;
+    const lat = num(o.wgs84Lat), lng = num(o.wgs84Lon);
+    out.push({ n: o.dutyName || '', a: o.dutyAddr || '', p: o.dutyTel1 || '', h: times.join(' · '), x: [late ? '평일 야간' : '', weekend ? '주말·휴일' : ''].filter(Boolean).join(', '),
+      lat: lat && lng && inKorea(lat, lng) ? lat : null, lng: lat && lng && inKorea(lat, lng) ? lng : null });
+  }
+  return out.filter(o => o.n);
+}
+
+async function main() {
+  await mkdir(DIR, { recursive: true });
+  if (!KEY) { console.log('DATA_GO_KR_KEY 없음, 건너뜀'); return; }
+  const status = await readJson('status-hosp.json', {});
+  const jobs = [['peds', () => hira('11', '소아과')], ['obgy', () => hira('10', '산부인과')], ['night', night]];
+  let failed = 0;
+  for (const [name, fn] of jobs) {
+    try {
+      const rows = await fn();
+      if (!rows.length) throw new Error('0건이라 기존 데이터를 그대로 둬요');
+      await writeJson(`${name}.json`, rows);
+      status[name] = { state: 'ok', count: rows.length, lastSync: kst(new Date()) };
+      console.log(`${name}: ${rows.length}곳 저장`);
+    } catch (e) {
+      failed++;
+      status[name] = { ...(status[name] || {}), state: 'error', lastError: String(e.message).slice(0, 200), tried: kst(new Date()) };
+      console.log(`${name}: 실패 - ${e.message}`);
+    }
+  }
+  await writeJson('status-hosp.json', status);
+  if (failed === jobs.length) process.exitCode = 1;
+}
+main();

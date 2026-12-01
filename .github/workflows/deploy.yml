@@ -35,8 +35,16 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/sync-toilets.mjs
 
+      - name: 소아과·산부인과·야간 소아진료 받기
+        id: sync2
+        if: github.event_name != 'push' || hashFiles('data/status-hosp.json') == ''
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/sync-hospitals.mjs
+
       - name: 받은 데이터 저장
-        if: steps.sync.outcome != 'skipped'
+        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
