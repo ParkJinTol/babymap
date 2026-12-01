@@ -172,37 +172,81 @@ function geoNearby() {
 
 /* ---------- 이벤트 ---------- */
 $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; on[b.dataset.k] = !on[b.dataset.k]; render(); });
-/* 주소·장소 검색: 카카오 주소 검색 → 장소(키워드) 검색 순서로 찾아서 그 위치를 기준점으로 */
-function showPlaces(list) {
-  const box = $('places');
-  if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
-  box.innerHTML = list.map((p, i) => `<li><button type="button" data-i="${i}" title="${esc(p.name + (p.addr ? ' · ' + p.addr : ''))}"><b>${esc(p.name)}</b><small>${esc(p.addr)}</small></button></li>`).join('');
-  box.hidden = false;
-  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; const p = list[+b.dataset.i]; box.hidden = true; goTo(p); };
+/* ---------- 주소·장소 검색 + 자동완성 ----------
+   입력하면 아래에 추천 목록이 나와요 (지도에 있는 시설 + 카카오 장소/주소).
+   ↑↓로 고르고 Tab·Enter·클릭으로 선택하면 그 위치로 이동해요. Esc로 닫기. */
+let sugg = [], active = -1, sugT = null, sugSeq = 0;
+const box = $('places'), qEl = $('q');
+function closeSugg() { box.hidden = true; box.innerHTML = ''; sugg = []; active = -1; qEl.setAttribute('aria-expanded', 'false'); qEl.removeAttribute('aria-activedescendant'); }
+function drawSugg(hint) {
+  if (!sugg.length) { if (hint) { box.innerHTML = `<li class="hint">${esc(hint)}</li>`; box.hidden = false; } else closeSugg(); return; }
+  box.innerHTML = sugg.map((p, i) => {
+    const tag = p.c ? `<span class="kind" style="background:${CATS[p.c].hex}">${esc(CATS[p.c].label)}</span>` : '';
+    return `<li><button type="button" class="opt" id="opt${i}" role="option" aria-selected="${i === active}" data-i="${i}" title="${esc(p.name + (p.addr ? ' · ' + p.addr : ''))}"><b>${tag}${esc(p.name)}</b><small>${esc(p.addr || '')}</small></button></li>`;
+  }).join('') + '<li class="hint">↑↓ 이동 · Tab/Enter 선택 · Esc 닫기</li>';
+  box.hidden = false; qEl.setAttribute('aria-expanded', 'true');
+  if (active >= 0) { qEl.setAttribute('aria-activedescendant', 'opt' + active); $('opt' + active)?.scrollIntoView({ block: 'nearest' }); }
+}
+function pickSugg(i) {
+  const p = sugg[i]; if (!p) return;
+  qEl.value = p.name; closeSugg();
+  if (p.c) { if (map) { map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); } setRef(p.lat, p.lng, p.name); openPop({ ...p.row, c: p.c }); }
+  else goTo(p);
 }
 function goTo(p) { if (map && map.getLevel() > 4) map.setLevel(4); setRef(p.lat, p.lng, p.name); $('status').textContent = `'${p.name}' 주변이에요. 가까운 곳을 아래에서 확인하세요.`; }
+function localMatches(q) {
+  const out = [];
+  for (const k of Object.keys(CATS)) for (const r of rows[k]) {
+    if (r.lat == null) continue;
+    if (r.n.includes(q) || r.a.includes(q)) out.push({ name: r.n, addr: r.a, lat: r.lat, lng: r.lng, c: k, row: r });
+    if (out.length >= 4) return out;
+  }
+  return out;
+}
+function fetchSugg(q, done) {
+  const seq = ++sugSeq;
+  const local = localMatches(q);
+  if (!window.kakao || !kakao.maps.services) { done(seq, local); return; }
+  const S = kakao.maps.services.Status;
+  new kakao.maps.services.Places().keywordSearch(q, (res, st) => {
+    const places = st === S.OK ? res.slice(0, 7).map(r => ({ name: r.place_name, addr: r.road_address_name || r.address_name, lat: +r.y, lng: +r.x })) : [];
+    if (places.length) { done(seq, local.concat(places)); return; }
+    geocoder.addressSearch(q, (res2, st2) => {
+      const addrs = st2 === S.OK ? res2.slice(0, 5).map(r => ({ name: r.road_address?.address_name || r.address_name, addr: r.address?.address_name || '', lat: +r.y, lng: +r.x })) : [];
+      done(seq, local.concat(addrs));
+    });
+  }, map ? { location: map.getCenter() } : {});
+}
+qEl.addEventListener('input', () => {
+  clearTimeout(sugT);
+  const q = qEl.value.trim();
+  if (q.length < 2) { closeSugg(); return; }
+  sugT = setTimeout(() => fetchSugg(q, (seq, list) => {
+    if (seq !== sugSeq || qEl.value.trim() !== q) return;   // 더 최근 입력이 있으면 무시
+    sugg = list; active = -1; drawSugg(list.length ? '' : '추천할 곳이 없어요. 도로명 주소나 건물 이름으로 입력해 보세요.');
+  }), 250);
+});
+qEl.addEventListener('keydown', e => {
+  if (box.hidden || !sugg.length) { if (e.key === 'Escape') closeSugg(); return; }
+  if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % sugg.length; drawSugg(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + sugg.length) % sugg.length; drawSugg(); }
+  else if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); pickSugg(active >= 0 ? active : 0); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeSugg(); }
+});
+box.addEventListener('mousedown', e => e.preventDefault()); // 클릭할 때 입력창 포커스 유지
+box.addEventListener('click', e => { const b = e.target.closest('.opt'); if (b) pickSugg(+b.dataset.i); });
+qEl.addEventListener('blur', () => setTimeout(closeSugg, 150));
 $('sf').addEventListener('submit', e => {
   e.preventDefault();
-  const q = $('q').value.trim();
-  if (!q) return;
-  if (!geocoder || !window.kakao) { $('status').textContent = '지도를 불러온 뒤에 검색할 수 있어요.'; return; }
+  const q = qEl.value.trim(); if (!q) return;
+  if (sugg.length) { pickSugg(active >= 0 ? active : 0); return; }
   $('status').textContent = '찾는 중…';
-  geocoder.addressSearch(q, (res, st) => {
-    const S = kakao.maps.services.Status;
-    if (st === S.OK && res.length) {
-      const list = res.slice(0, 5).map(r => ({ name: r.road_address?.address_name || r.address_name, addr: r.address?.address_name || '', lat: +r.y, lng: +r.x }));
-      if (list.length === 1) { showPlaces([]); goTo(list[0]); } else { $('status').textContent = '어느 곳인지 골라 주세요.'; showPlaces(list); }
-      return;
-    }
-    new kakao.maps.services.Places().keywordSearch(q, (res2, st2) => {
-      if (st2 === S.OK && res2.length) {
-        const list = res2.slice(0, 6).map(r => ({ name: r.place_name, addr: r.road_address_name || r.address_name, lat: +r.y, lng: +r.x }));
-        $('status').textContent = '찾은 곳이에요. 골라 주세요.'; showPlaces(list);
-      } else { showPlaces([]); $('status').textContent = `'${q}'을(를) 찾지 못했어요. 도로명 주소나 건물 이름으로 다시 검색해 보세요.`; }
-    }, map ? { location: map.getCenter() } : {});
+  fetchSugg(q, (seq, list) => {
+    if (!list.length) { $('status').textContent = `'${q}'을(를) 찾지 못했어요. 도로명 주소나 건물 이름으로 다시 검색해 보세요.`; return; }
+    $('status').textContent = '';
+    if (list.length === 1) { sugg = list; pickSugg(0); } else { sugg = list; active = 0; drawSugg(); qEl.focus(); }
   });
 });
-$('q').addEventListener('input', () => { if (!$('q').value.trim()) showPlaces([]); });
 $('locate').onclick = () => {
   $('status').textContent = '위치를 확인하는 중…';
   if (!navigator.geolocation) { $('status').textContent = '이 브라우저는 위치를 지원하지 않아요. 지도에서 기준점을 찍어 주세요.'; return; }
