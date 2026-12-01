@@ -9,5 +9,6 @@ window.CONFIG = {
   ADSENSE_TEST: false,
 
   // 처음 지도를 열 때 가운데 위치와 확대 수준 (숫자가 작을수록 확대)
+  REPORT_EMAIL: '',   // '정보가 달라요' 제보를 받을 메일 주소 (비워 두면 버튼이 안 보여요)
   START: { lat: 37.5665, lng: 126.978, level: 7 }
 };

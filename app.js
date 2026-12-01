@@ -13,11 +13,43 @@ const CATS = {
   diaper: { label: '기저귀 교환대',   hex: '#1f9e8f', file: 'data/toilets.json', x: '교환대 위치' },
   night:  { label: '야간·휴일 소아진료', hex: '#4257b2', file: 'data/night.json', x: '진료' },
   peds:   { label: '소아과',          hex: '#e08a1e', file: 'data/peds.json',    x: '종류' },
-  obgy:   { label: '산부인과',        hex: '#9b59b6', file: 'data/obgy.json',    x: '종류' }
+  obgy:   { label: '산부인과',        hex: '#9b59b6', file: 'data/obgy.json',    x: '종류' },
+  er:     { label: '응급실',          hex: '#d93025', file: 'data/er.json',      x: '구분' },
+  pharm:  { label: '야간·휴일 약국',  hex: '#2f9e44', file: 'data/pharm.json',   x: '여는 때' },
+  play:   { label: '어린이 놀이시설', hex: '#0b8fd1', file: 'data/play.json',    x: '구분' }
 };
 for (const c of Object.values(CATS)) c.color = c.hex;
-const on = { nurse: true, diaper: true, night: true, peds: true, obgy: true };
-const rows = { nurse: [], diaper: [], night: [], peds: [], obgy: [] };
+const on = { nurse: true, diaper: true, night: true, peds: true, obgy: true, er: true, pharm: true, play: false }; // 놀이시설은 수가 많아 처음엔 꺼 둬요
+const rows = { nurse: [], diaper: [], night: [], peds: [], obgy: [], er: [], pharm: [], play: [] };
+
+/* ---------- 지금 문 연 곳 ----------
+   시간 글자를 읽어서 지금 열려 있는지 판단해요. 알 수 없으면 null */
+const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+function openNow(h, now = new Date()) {
+  if (!h) return null;
+  if (/24\s*시간|상시|연중무휴\s*24/.test(h)) return true;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const inRange = (a, b) => { const s = a[0] * 60 + a[1], e = b[0] * 60 + b[1]; return e > s ? mins >= s && mins < e : (mins >= s || mins < e); };
+  const tm = t => t.split(':').map(Number);
+  // 요일별 형식: "월 09:00~18:00 · 화 …"
+  const parts = [...h.matchAll(/(월|화|수|목|금|토|일|공휴일)\s*(\d{1,2}:\d{2})\s*[~\-]\s*(\d{1,2}:\d{2})/g)];
+  if (parts.length) {
+    const today = DAYS[now.getDay()];
+    const p = parts.find(m => m[1] === today);
+    if (!p) return false;                                   // 그 요일 시간이 없으면 쉬는 날
+    return inRange(tm(p[2]), tm(p[3]));
+  }
+  const r = h.match(/(\d{1,2}:\d{2})\s*[~\-]\s*(\d{1,2}:\d{2})/);
+  if (r) return inRange(tm(r[1]), tm(r[2]));
+  return null;
+}
+let onlyOpen = false, onlyFav = false;
+
+/* ---------- 즐겨찾기 (이 휴대폰에만 저장) ---------- */
+const favKey = p => `${p.c}|${p.n}|${p.a}`;
+let favs = new Set();
+try { favs = new Set(JSON.parse(localStorage.getItem('babymap.fav') || '[]')); } catch (e) {}
+const saveFavs = () => { try { localStorage.setItem('babymap.fav', JSON.stringify([...favs])); } catch (e) {} };
 const PAGE = 10; let listPage = 1, lastBaseKey = '';
 let geoMsg = '', ref = null, picking = false, map = null, clusterer = null, refMarker = null, pop = null, geocoder = null, points = [];
 const geoCache = new Map(); let geoBusy = false;
@@ -82,13 +114,36 @@ function img(cat) {
   return pinImg[cat] = new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), new kakao.maps.Size(s, s), { offset: new kakao.maps.Point(s / 2, s / 2) });
 }
 function popupHtml(p) {
-  const c = CATS[p.c];
-  return `<div class="pop"><button class="x" aria-label="닫기">×</button><span class="tag" style="background:${c.hex}">${esc(c.label)}</span><b>${esc(p.n)}</b>` +
+  const c = CATS[p.c], st = openNow(p.h), fav = favs.has(favKey(p));
+  return `<div class="pop"><button class="x" aria-label="닫기">×</button><span class="tag" style="background:${c.hex}">${esc(c.label)}</span>` +
+    (st === true ? '<span class="tag open">지금 열려 있어요</span>' : st === false ? '<span class="tag closed">지금은 닫혀 있어요</span>' : '') +
+    `<b>${esc(p.n)}</b>` +
     (p.a ? `<div>${esc(p.a)}</div>` : '') + (p.x ? `<div>${esc(c.x)}: ${esc(p.x)}</div>` : '') +
     (p.h ? `<div>시간: ${esc(p.h)}</div>` : '') + (p.p ? `<div>전화: <a class="tel" href="tel:${esc(p.p.replace(/[^0-9+]/g, ''))}">${esc(p.p)}</a></div>` : '') +
     (ref ? `<div>기준점에서 ${fmt(dist(ref, p))}</div>` : '') +
-    `<div style="margin-top:4px"><a href="https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}" target="_blank" rel="noopener">카카오맵 길찾기</a>` +
-    `<a href="https://map.naver.com/p/search/${encodeURIComponent(p.a || p.n)}" target="_blank" rel="noopener">네이버지도</a></div></div>`;
+    `<div class="links"><a href="https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}" target="_blank" rel="noopener">카카오맵 길찾기</a>` +
+    `<a href="https://map.naver.com/p/search/${encodeURIComponent(p.a || p.n)}" target="_blank" rel="noopener">네이버지도</a></div>` +
+    `<div class="acts"><button type="button" class="act fav" aria-pressed="${fav}">${fav ? '★ 저장됨' : '☆ 저장'}</button>` +
+    `<button type="button" class="act share">공유</button>` +
+    (CFG.REPORT_EMAIL ? `<button type="button" class="act report">정보가 달라요</button>` : '') + `</div></div>`;
+}
+function bindPop(root, p) {
+  root.querySelector('.fav').onclick = e => {
+    const k = favKey(p); favs.has(k) ? favs.delete(k) : favs.add(k); saveFavs();
+    const on2 = favs.has(k); e.currentTarget.setAttribute('aria-pressed', on2); e.currentTarget.textContent = on2 ? '★ 저장됨' : '☆ 저장';
+    renderChips(); renderList();
+  };
+  root.querySelector('.share').onclick = async () => {
+    const url = `https://map.kakao.com/link/map/${encodeURIComponent(p.n)},${p.lat},${p.lng}`;
+    const text = `[아기랑 지도] ${CATS[p.c].label} · ${p.n}\n${p.a || ''}${p.p ? '\n전화 ' + p.p : ''}`;
+    try { if (navigator.share) { await navigator.share({ title: p.n, text, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text + '\n' + url); $('status').textContent = '장소 정보를 복사했어요. 카톡에 붙여넣기 하세요.'; } catch (e) { prompt('아래 내용을 복사하세요', text + '\n' + url); }
+  };
+  const rp = root.querySelector('.report');
+  if (rp) rp.onclick = () => {
+    const body = `장소: ${p.n}\n분류: ${CATS[p.c].label}\n주소: ${p.a}\n\n무엇이 다른가요? (예: 없어졌어요, 시간이 달라요, 위치가 달라요)\n\n`;
+    location.href = `mailto:${CFG.REPORT_EMAIL}?subject=${encodeURIComponent('[아기랑 지도] 정보 수정 요청 - ' + p.n)}&body=${encodeURIComponent(body)}`;
+  };
 }
 const mq = matchMedia('(max-width:700px)');
 function closePop(fromBack) {
@@ -102,7 +157,7 @@ addEventListener('popstate', () => {
 });
 function openPop(p) {
   const el = document.createElement('div'); el.innerHTML = popupHtml(p);
-  el.querySelector('.x').onclick = closePop;
+  el.querySelector('.x').onclick = () => closePop(); bindPop(el, p);
   const ll = new kakao.maps.LatLng(p.lat, p.lng);
   if (mq.matches) {
     // 휴대폰: 지도 위 말풍선 대신 아래에서 올라오는 정보 창으로 보여 줘요
@@ -134,6 +189,8 @@ function render() {
     if (!on[k]) continue;
     for (const r of rows[k]) {
       if (r.lat == null || r.dup) continue;
+      if (onlyOpen && openNow(r.h) !== true) continue;
+      if (onlyFav && !favs.has(favKey({ ...r, c: k }))) continue;
       if (q && !(r.n.includes(q) || r.a.includes(q))) continue;
       points.push({ ...r, c: k });
     }
@@ -149,7 +206,10 @@ function render() {
 }
 function center() { if (!map) return { lat: CFG.START?.lat ?? 37.5665, lng: CFG.START?.lng ?? 126.978 }; const c = map.getCenter(); return { lat: c.getLat(), lng: c.getLng() }; }
 function renderChips() {
-  $('chips').innerHTML = Object.entries(CATS).map(([k, c]) =>
+  $('chips').innerHTML =
+    `<button class="chip tog" data-t="open" aria-pressed="${onlyOpen}">🕐 지금 문 연 곳</button>` +
+    `<button class="chip tog" data-t="fav" aria-pressed="${onlyFav}">★ 즐겨찾기 <b>${favs.size}</b></button>` +
+    Object.entries(CATS).map(([k, c]) =>
     `<button class="chip" data-k="${k}" aria-pressed="${on[k]}" title="${c.empty ? '데이터 준비 중' : ''}"><span class="dot" style="background:${c.color}"></span>${esc(c.label)} <b>${c.empty ? '준비 중' : rows[k].length.toLocaleString()}</b></button>`).join('');
 }
 function renderList() {
@@ -162,7 +222,7 @@ function renderList() {
   listPage = Math.min(listPage, pages);
   const shown = near.slice((listPage - 1) * PAGE, listPage * PAGE);
   if (!near.length) { $('list').innerHTML = `<li class="help" style="padding:8px">${geoBusy ? '이 동네 위치를 찾는 중이에요…' : '이 근처에 표시할 곳이 없어요. 지도를 옮기거나 확대해 보세요.'}</li>`; $('pager').innerHTML = ''; return; }
-  $('list').innerHTML = shown.map(({ p, d }, i) => `<li><button data-i="${i}" title="${esc(p.n + (p.a ? ' · ' + p.a : ''))}"><span class="dot" style="background:${CATS[p.c].color}"></span><span class="nm">${esc(p.n)}</span><span class="km">${fmt(d)}</span><span class="ad">${esc(CATS[p.c].label)} · ${esc(p.a)}</span></button></li>`).join('');
+  $('list').innerHTML = shown.map(({ p, d }, i) => `<li><button data-i="${i}" title="${esc(p.n + (p.a ? ' · ' + p.a : ''))}"><span class="dot" style="background:${CATS[p.c].color}"></span><span class="nm">${favs.has(favKey(p)) ? '★ ' : ''}${esc(p.n)}${openNow(p.h) === true ? ' <i class="open">영업 중</i>' : ''}</span><span class="km">${fmt(d)}</span><span class="ad">${esc(CATS[p.c].label)} · ${esc(p.a)}</span></button></li>`).join('');
   $('list').onclick = e => { const b = e.target.closest('button'); if (!b || !map) return; const p = shown[+b.dataset.i].p; map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); openPop(p); };
   // 페이지 버튼 (10개씩)
   if (pages <= 1) { $('pager').innerHTML = ''; return; }
@@ -265,7 +325,13 @@ function geoKeywords() {
 
 /* ---------- 이벤트 ---------- */
 $('pager').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b || b.disabled) return; listPage = +b.dataset.p; renderList(); $('list').scrollIntoView({ block: 'nearest' }); });
-$('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; on[b.dataset.k] = !on[b.dataset.k]; render(); });
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  if (b.dataset.t === 'open') { onlyOpen = !onlyOpen; $('status').textContent = onlyOpen ? '운영시간 정보가 있고 지금 열려 있는 곳만 보여요. (병원·소아과 등 시간 정보가 없는 곳은 빠져요)' : ''; }
+  else if (b.dataset.t === 'fav') { onlyFav = !onlyFav; if (onlyFav && !favs.size) $('status').textContent = '아직 즐겨찾기가 없어요. 장소 정보 창에서 ☆ 저장을 눌러 주세요.'; }
+  else on[b.dataset.k] = !on[b.dataset.k];
+  render();
+});
 /* ---------- 주소·장소 검색 + 자동완성 ----------
    입력하면 아래에 추천 목록이 나와요 (지도에 있는 시설 + 카카오 장소/주소).
    ↑↓로 고르고 Tab·Enter·클릭으로 선택하면 그 위치로 이동해요. Esc로 닫기. */
@@ -432,6 +498,12 @@ function placeMobile() {
 for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick']) mapTools.addEventListener(ev, e => e.stopPropagation());
 applySize(); placeMobile(); mq.addEventListener('change', () => { placeMobile(); if (mq.matches) applySize(); });
 
+// 처음 열 때 내 위치 주변을 보여 줘요 (위치 허용을 거절했으면 다시 묻지 않아요)
+async function autoLocate() {
+  if (!navigator.geolocation || ref) return;
+  try { if (navigator.permissions) { const st = await navigator.permissions.query({ name: 'geolocation' }); if (st.state === 'denied') return; } } catch (e) {}
+  navigator.geolocation.getCurrentPosition(p => { if (!ref) setRef(p.coords.latitude, p.coords.longitude, '내 위치', 'me'); }, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+}
 function initMap() {
   const st = CFG.START || {};
   map = new kakao.maps.Map($('map'), { center: new kakao.maps.LatLng(st.lat ?? 37.5665, st.lng ?? 126.978), level: st.level ?? 7 });
@@ -444,7 +516,7 @@ function initMap() {
   geocoder = new kakao.maps.services.Geocoder();
   kakao.maps.event.addListener(map, 'click', e => { if (!picking) { if (mq.matches) closePop(); return; } const ll = e.latLng; finishPick(ll.getLat(), ll.getLng()); });
   kakao.maps.event.addListener(map, 'idle', () => { if (!ref) renderList(); geoNearby(); geoKeywords(); });
-  loadData();
+  loadData().then(autoLocate);
 }
 if (window.kakao && kakao.maps && kakao.maps.load) kakao.maps.load(initMap);
 else {
