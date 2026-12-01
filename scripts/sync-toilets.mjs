@@ -25,6 +25,13 @@ function findItems(o) {
   }
   return null;
 }
+function findKey(o, key) {
+  if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) {
+    if (k === key) return v;
+    const r = findKey(v, key); if (r !== undefined) return r;
+  }
+  return undefined;
+}
 function findTotal(o) {
   if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) {
     if (k === 'totalCount') return +v;
@@ -39,7 +46,11 @@ async function getPage(page, extra) {
       const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
       const txt = await res.text();
       if (txt.trimStart().startsWith('<')) throw new Error('API 오류: ' + txt.slice(0, 300));
-      return JSON.parse(txt);
+      const j = JSON.parse(txt);
+      const code = findKey(j, 'resultCode'), msg = findKey(j, 'resultMsg');
+      if (page === 1) console.log('응답 앞부분:', txt.slice(0, 400));
+      if (code != null && !['00', '0', 'INFO-000', 'NORMAL_SERVICE'].includes(String(code))) throw new Error(`API 오류 ${code}: ${msg ?? ''}`);
+      return j;
     } catch (e) {
       if (t >= 3) throw e;
       await new Promise(r => setTimeout(r, 2000 * t));
@@ -97,9 +108,11 @@ async function main() {
     got += items.length;
     if (page % 50 === 0) console.log(`${got} / ${total}`);
     if (total >= 0 && got >= total) break;
+    if (page > 2000) break;
     page++;
   }
 
+  if (full && got === 0) throw new Error('받은 데이터가 0건이에요. 인증키 승인·활성화 상태를 확인해 주세요. (기존 데이터는 그대로 둠)');
   const list = Object.values(store);
   await writeJson('toilets-store.json', store);
   await writeJson('toilets.json', list);
@@ -113,6 +126,6 @@ async function main() {
 }
 main().catch(async e => {
   console.error(e);
-  try { await writeJson('status.json', { ...(await readJson('status.json', {})), lastError: String(e.message || e).slice(0, 300) }); } catch {}
+  try { await writeJson('status.json', { ...(await readJson('status.json', {})), state: 'error', lastError: String(e.message || e).slice(0, 300) }); } catch {}
   process.exit(1);
 });
