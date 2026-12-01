@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="수유실, 기저귀 교환대, 야간 소아진료 기관을 한 지도에서 찾는 아기랑 지도">
+<link rel="icon" type="image/png" href="assets/icon-128.png">
+<link rel="apple-touch-icon" href="assets/icon-512.png">
+<meta property="og:title" content="아기랑 지도">
+<meta property="og:description" content="수유실, 기저귀 교환대, 야간 소아진료를 한 지도에서">
+<meta property="og:image" content="assets/icon-512.png">
+<title>아기랑 지도</title>
+<style>
+/*
+VOICE: 다정하고 차분하게, 바쁜 부모가 한 손으로 쓰는 도구
+IDEA: 아기 수첩처럼 부드러운 종이 위에 지도
+PICTURE: 지도 자체가 주인공, 옆에 가까운 곳 목록
+COLOUR: 크림빛 흰 바탕, 수유실 코랄, 기저귀 청록, 병원 남색
+TYPE: Gowun Dodum 제목 + Pretendard 계열 본문
+LAYOUT: 왼쪽 패널 + 오른쪽 지도, 600px 이하에선 지도 위·패널 아래
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf5,#17161a);--panel:light-dark(#ffffff,#211f25);--ink:light-dark(#2b2630,#f1edf3);
+--mute:light-dark(#6f6876,#a9a2ae);--line:light-dark(#efe6dd,#34303a);
+--nurse:#ef6f6c;--diaper:#1f9e8f;--hosp:#4257b2;--me:#f2a900}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{width:36px;height:36px;border-radius:9px;flex:none}
+h1{font:700 22px/1.1 "Gowun Dodum","Apple SD Gothic Neo",sans-serif;margin:0}
+header small{color:var(--mute);font-size:13px}
+main{flex:1;display:grid;grid-template-columns:360px minmax(0,1fr);min-height:0}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+#map{height:100%;background:light-dark(#eef1ee,#222)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.chip[aria-pressed=false]{opacity:.45}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.chip b{font-weight:600;color:var(--mute);font-size:13px}
+input[type=search]{width:100%;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+button{font:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:16px;text-align:center;color:var(--mute);font-size:14px;cursor:pointer}
+.drop.on{border-color:var(--diaper);background:light-dark(#eefaf7,#1c2a28)}
+.drop strong{color:var(--ink);display:block;font-size:15px;margin-bottom:4px}
+.files{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.file{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--bg)}
+.file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file select{font:inherit;font-size:14px;padding:4px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.file button{border:0;background:none;color:var(--mute);cursor:pointer;min-width:32px;min-height:32px}
+h2{font-size:15px;margin:0 0 6px;color:var(--mute);font-weight:600}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+li button{width:100%;text-align:left;display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:10px 8px;border:0;border-radius:10px;background:none;color:var(--ink);cursor:pointer}
+li button:hover{background:var(--bg)}
+li .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .ad{grid-column:2/4;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .km{white-space:nowrap;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.help{font-size:14px;color:var(--mute)}
+.help a{color:var(--hosp)}
+.help ul{margin:6px 0 0;padding-left:18px}
+.sync{margin-top:10px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.link{border:0;background:none;color:var(--hosp);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:6px 0;min-height:32px}
+.status{font-size:13px;color:var(--mute);min-height:1.2em}
+.pop{position:relative;background:#fff;color:#2b2630;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:12px 34px 12px 14px;font:14px/1.5 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:280px;transform:translateY(-18px)}
+.pop::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fff}
+.pop .x{position:absolute;top:4px;right:4px;border:0;background:none;font-size:18px;color:#888;cursor:pointer;width:30px;height:30px}
+.pop a{color:#4257b2;margin-right:10px}
+.maperr{padding:24px;font-size:15px;color:var(--ink)}
+.pop b{font-size:15px;display:block;margin-bottom:2px}
+.pop .tag{display:inline-block;font-size:12px;color:#fff;border-radius:8px;padding:1px 8px;margin-bottom:6px}
+.pop div{color:#444}
+@media(max-width:700px){
+ main{grid-template-columns:1fr;grid-template-rows:55vh auto;overflow-y:auto}
+ #map{grid-row:1;height:55vh}
+ aside{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible}
+ body{overflow:auto}
+ header small{display:none}
+}
+.adbar{flex:none;border-top:1px solid var(--line);background:var(--panel);display:flex;justify-content:center;align-items:center;min-height:100px;padding:6px}
+.adbar .ph{width:min(728px,100%);height:90px;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;color:var(--mute);font-size:13px}
+.adbar ins{display:block;width:min(728px,100%);height:90px}
+@media(max-width:700px){.adbar{min-height:66px}.adbar .ph,.adbar ins{height:50px;width:min(320px,100%)}}
+.credit{font-size:12px;color:var(--mute);margin-top:auto;padding-top:8px}
+.credit a{color:var(--mute)}
+</style>
+</head>
+<body>
+<header><img class="logo" src="assets/icon-128.png" alt="" width="36" height="36"><h1>아기랑 지도</h1><small>수유실 · 기저귀 교환대 · 야간 소아진료를 한 지도에</small></header>
+<main>
+<aside>
+ <div>
+  <div class="chips" id="chips"></div>
+  <div class="sync" id="sync"><span id="syncText">데이터를 불러오는 중…</span></div>
+ </div>
+ <div class="row">
+  <button class="btn" id="locate">내 위치에서 찾기</button>
+  <button class="btn ghost" id="pick">지도에서 기준점 찍기</button>
+ </div>
+ <div class="status" id="status" role="status"></div>
+ <input type="search" id="q" placeholder="이름이나 주소로 검색 (예: 백화점, 역)" aria-label="검색">
+ <section><h2 id="listTitle">가까운 곳</h2><ol id="list"></ol></section>
+ <p class="credit">데이터 출처: 공공데이터포털(행정안전부 공중화장실정보 등). 실제 운영 여부는 방문 전 확인해 주세요.</p>
+</aside>
+<div id="map" role="application" aria-label="지도"></div>
+</main>
+<footer class="adbar" id="adbar" aria-label="광고">
+ <div class="ph">광고 영역 (구글 애드센스 승인 후 표시)</div>
+</footer>
+<script src="config.js"></script>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=937dfba30b4f2e7bba29d038a11fe1e0&libraries=services,clusterer&autoload=false"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+name: 데이터 갱신 및 배포
+
+on:
+  push:
+    branches: [main]          # 파일을 고쳐서 올리면 바로 배포
+  schedule:
+    - cron: '17 */6 * * *'    # 6시간마다 공공데이터 확인 후 배포
+  workflow_dispatch:          # Actions 탭에서 직접 실행
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 공공데이터 받기
+        id: sync
+        if: github.event_name != 'push' || hashFiles('data/toilets.json') == ''
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/sync-toilets.mjs
+
+      - name: 받은 데이터 저장
+        if: steps.sync.outcome != 'skipped'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "공공데이터 자동 갱신"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
