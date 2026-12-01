@@ -29,7 +29,7 @@ LAYOUT: 왼쪽 패널 + 오른쪽 지도, 600px 이하에선 지도 위·패널 
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
-header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+header{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
 .logo{width:36px;height:36px;border-radius:9px;flex:none}
 h1{font:700 22px/1.1 "Gowun Dodum","Apple SD Gothic Neo",sans-serif;margin:0}
 header small{color:var(--mute);font-size:13px}
@@ -155,5 +155,6 @@ aside>*{flex-shrink:0}
 <script src="config.js"></script>
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=937dfba30b4f2e7bba29d038a11fe1e0&libraries=services,clusterer&autoload=false"></script>
 <script src="app.js"></script>
+<script src="site-nav.js" defer></script>
 </body>
 </html>
