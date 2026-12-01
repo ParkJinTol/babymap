@@ -44,7 +44,7 @@ if (CFG.ADSENSE_CLIENT) {
   $('adbar').appendChild(ins);
   try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
   const ph = $('adbar').querySelector('.ph');
-  const watch = () => { const st = ins.getAttribute('data-ad-status'); if (st === 'filled') { if (ph) ph.remove(); } else if (ph) { ph.textContent = st === 'unfilled' ? '광고 영역 (아직 표시할 광고가 없어요 · 애드센스 승인 후 채워져요)' : '광고 영역 (애드센스 연결됨 · 승인 후 광고가 표시돼요)'; } };
+  const watch = () => { const st = ins.getAttribute('data-ad-status'); $('adbar').classList.toggle('empty', st !== 'filled'); if (st === 'filled') { if (ph) ph.remove(); } else if (ph) { ph.textContent = st === 'unfilled' ? '광고 영역 (아직 표시할 광고가 없어요 · 애드센스 승인 후 채워져요)' : '광고 영역 (애드센스 연결됨 · 승인 후 광고가 표시돼요)'; } };
   watch(); new MutationObserver(watch).observe(ins, { attributes: true, attributeFilter: ['data-ad-status'] });
 }
 
@@ -85,13 +85,21 @@ function popupHtml(p) {
   const c = CATS[p.c];
   return `<div class="pop"><button class="x" aria-label="닫기">×</button><span class="tag" style="background:${c.hex}">${esc(c.label)}</span><b>${esc(p.n)}</b>` +
     (p.a ? `<div>${esc(p.a)}</div>` : '') + (p.x ? `<div>${esc(c.x)}: ${esc(p.x)}</div>` : '') +
-    (p.h ? `<div>시간: ${esc(p.h)}</div>` : '') + (p.p ? `<div>전화: ${esc(p.p)}</div>` : '') +
+    (p.h ? `<div>시간: ${esc(p.h)}</div>` : '') + (p.p ? `<div>전화: <a class="tel" href="tel:${esc(p.p.replace(/[^0-9+]/g, ''))}">${esc(p.p)}</a></div>` : '') +
     (ref ? `<div>기준점에서 ${fmt(dist(ref, p))}</div>` : '') +
     `<div style="margin-top:4px"><a href="https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}" target="_blank" rel="noopener">카카오맵 길찾기</a>` +
     `<a href="https://map.naver.com/p/search/${encodeURIComponent(p.a || p.n)}" target="_blank" rel="noopener">네이버지도</a></div></div>`;
 }
 const mq = matchMedia('(max-width:700px)');
-function closePop() { pop && pop.setMap(null); const sh = $('sheet'); sh.hidden = true; sh.innerHTML = ''; }
+function closePop(fromBack) {
+  pop && pop.setMap(null); const sh = $('sheet'); const was = !sh.hidden; sh.hidden = true; sh.innerHTML = '';
+  if (was && !fromBack && history.state && history.state.sheet) history.back(); // 열 때 넣은 기록을 정리
+}
+// 휴대폰 뒤로가기: 정보 창·기준점 찍기를 먼저 닫아요
+addEventListener('popstate', () => {
+  if (!$('sheet').hidden) closePop(true);
+  if (picking) { picking = false; stopPickUI(); $('status').textContent = ''; }
+});
 function openPop(p) {
   const el = document.createElement('div'); el.innerHTML = popupHtml(p);
   el.querySelector('.x').onclick = closePop;
@@ -99,7 +107,8 @@ function openPop(p) {
   if (mq.matches) {
     // 휴대폰: 지도 위 말풍선 대신 아래에서 올라오는 정보 창으로 보여 줘요
     pop.setMap(null);
-    const sh = $('sheet'); sh.innerHTML = ''; sh.appendChild(el.firstChild); sh.hidden = false; sh.scrollTop = 0;
+    const sh = $('sheet'); if (sh.hidden && !(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
+    sh.innerHTML = ''; sh.appendChild(el.firstChild); sh.hidden = false; sh.scrollTop = 0;
     requestAnimationFrame(() => {
       // 정보 창에 가리지 않도록, 지도에서 보이는 부분의 가운데로 옮겨요
       const mapH = $('map').clientHeight, cover = Math.max(0, sh.getBoundingClientRect().top < $('map').getBoundingClientRect().bottom ? $('map').getBoundingClientRect().bottom - sh.getBoundingClientRect().top : 0);
@@ -377,25 +386,58 @@ $('locate').onclick = () => {
 // 지도를 움직여 + 를 맞추고 '여기로 정하기'를 누르거나, 원하는 곳(핀 위도 괜찮아요)을 바로 눌러도 돼요.
 function startPick() {
   if (!map) return;
-  picking = true; closePop(); stopPickUI();
+  picking = true; closePop(); stopPickUI(); if (mq.matches) history.pushState({ pick: 1 }, '');
   const bar = document.createElement('div'); bar.className = 'pickbar'; bar.id = 'pickbar';
   bar.innerHTML = '<p><b>+</b> 를 원하는 곳에 맞추거나 그곳을 눌러 주세요</p><div><button type="button" class="btn" id="pickOk">여기로</button><button type="button" class="btn ghost" id="pickNo">취소</button></div>';
   const cross = document.createElement('div'); cross.className = 'pickcross'; cross.id = 'pickcross'; cross.setAttribute('aria-hidden', 'true');
   for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'wheel']) bar.addEventListener(ev, e => e.stopPropagation());
   $('map').append(bar, cross);
   bar.querySelector('#pickOk').onclick = () => { const c = map.getCenter(); finishPick(c.getLat(), c.getLng()); };
-  bar.querySelector('#pickNo').onclick = () => { picking = false; stopPickUI(); $('status').textContent = ''; };
+  bar.querySelector('#pickNo').onclick = () => { picking = false; stopPickUI(); $('status').textContent = ''; if (history.state && history.state.pick) history.back(); };
   $('status').textContent = '지도에서 기준점을 정해 주세요.';
   $('map').scrollIntoView({ block: 'nearest' });
 }
 function stopPickUI() { $('pickbar')?.remove(); $('pickcross')?.remove(); }
-function finishPick(lat, lng) { picking = false; stopPickUI(); $('status').textContent = ''; setRef(lat, lng, '기준점'); }
+function finishPick(lat, lng) { picking = false; stopPickUI(); if (history.state && history.state.pick) history.back(); $('status').textContent = ''; setRef(lat, lng, '기준점'); }
 $('pick').onclick = startPick;
+
+
+/* ---------- 휴대폰 화면 배치 ----------
+   - '내 위치'·'기준점' 버튼과 안내 문구를 지도 위에 띄워 목록 자리를 넓혀요
+   - 지도/목록 크기를 손잡이로 바꿀 수 있어요 */
+const btnRow = $('locate').parentElement, btnHome = btnRow.previousElementSibling, statusEl = $('status');
+const mapTools = document.createElement('div'); mapTools.className = 'maptools';
+const sizer = document.createElement('button'); sizer.type = 'button'; sizer.className = 'sizer'; sizer.id = 'sizer';
+const SIZES = [['48%', '목록 크게'], ['26%', '지도 크게'], ['70%', '기본 크기']];
+let sizeIdx = 0;
+function applySize() {
+  document.documentElement.style.setProperty('--map-h', SIZES[sizeIdx][0]);
+  sizer.innerHTML = `<span class="grip"></span><span class="sr">${SIZES[sizeIdx][1]}</span>`;
+  sizer.setAttribute('aria-label', '지도·목록 크기 바꾸기: ' + SIZES[sizeIdx][1]);
+  if (map) setTimeout(() => map.relayout(), 60);
+}
+sizer.onclick = () => { sizeIdx = (sizeIdx + 1) % SIZES.length; applySize(); };
+function placeMobile() {
+  if (mq.matches) {
+    $('map').appendChild(mapTools); mapTools.append(btnRow); $('map').appendChild(statusEl); statusEl.classList.add('toast');
+    document.querySelector('aside').prepend(sizer); qEl.placeholder = '주소·장소 검색';
+    $('locate').textContent = '내 위치'; $('pick').textContent = '기준점 찍기';
+  } else {
+    btnHome.after(btnRow); btnRow.after(statusEl); statusEl.classList.remove('toast'); sizer.remove();
+    qEl.placeholder = '주소나 장소 검색 (예: 우리집 주소, 강남역)';
+    $('locate').textContent = '내 위치에서 찾기'; $('pick').textContent = '지도에서 기준점 찍기';
+    document.documentElement.style.removeProperty('--map-h');
+  }
+}
+for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick']) mapTools.addEventListener(ev, e => e.stopPropagation());
+applySize(); placeMobile(); mq.addEventListener('change', () => { placeMobile(); if (mq.matches) applySize(); });
 
 function initMap() {
   const st = CFG.START || {};
   map = new kakao.maps.Map($('map'), { center: new kakao.maps.LatLng(st.lat ?? 37.5665, st.lng ?? 126.978), level: st.level ?? 7 });
-  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  const zc = new kakao.maps.ZoomControl();
+  const syncZoom = () => mq.matches ? map.removeControl(zc) : map.addControl(zc, kakao.maps.ControlPosition.RIGHT);
+  syncZoom(); mq.addEventListener('change', syncZoom);
   clusterer = new kakao.maps.MarkerClusterer({ map, averageCenter: true, minLevel: 6, gridSize: 60,
     styles: [{ width: '40px', height: '40px', background: 'rgba(43,38,48,.82)', borderRadius: '20px', color: '#fff', textAlign: 'center', fontWeight: '700', lineHeight: '40px', border: '3px solid #fff' }] });
   pop = new kakao.maps.CustomOverlay({ yAnchor: 1, zIndex: 20 });

@@ -133,6 +133,27 @@ button,a,input,.chip,.opt{touch-action:manipulation;-webkit-tap-highlight-color:
 .pickcross{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;z-index:1000;pointer-events:none}
 .pickcross::before,.pickcross::after{content:"";position:absolute;background:#e5484d;box-shadow:0 0 0 2px #fff;border-radius:2px}
 .pickcross::before{left:17px;top:0;width:3px;height:36px}.pickcross::after{top:17px;left:0;height:3px;width:36px}
+@media(max-width:700px){
+ main{grid-template-rows:var(--map-h,48%) minmax(0,1fr)}
+ main,#map{transition:none}
+ .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px 2px}
+ .chips::-webkit-scrollbar{display:none}
+ .chip{flex:none;min-height:40px;padding:0 12px;font-size:14px}
+ .sync{margin-top:6px;font-size:12px}
+ .maptools{position:absolute;right:10px;bottom:12px;z-index:20}
+ .maptools .row{flex-direction:column;align-items:flex-end;gap:6px}
+ .maptools .btn{min-height:42px;padding:0 14px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+ .maptools .btn.ghost{background:var(--panel)}
+ .status.toast{position:absolute;left:10px;right:110px;bottom:12px;z-index:20;min-height:0;margin:0}
+ .status.toast:not(:empty){background:rgba(43,38,48,.88);color:#fff;border-radius:12px;padding:8px 10px;font-size:13px}
+ .sizer{display:block;width:100%;height:24px;margin:-10px 0 -4px;border:0;background:none;cursor:pointer;flex-shrink:0}
+ .sizer .grip{display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto}
+ .sizer .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .pager button{min-width:44px;height:44px}
+ .adbar.empty{min-height:0;height:0;padding:0;border:0;overflow:hidden}
+ .pop a.tel{font-weight:600}
+ #map:has(.pickbar) .maptools,#map:has(.pickbar) .status.toast{display:none}
+}
 .mtop{display:none}
 .sheet{display:none}
 @media(max-width:700px){
