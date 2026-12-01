@@ -263,7 +263,7 @@ function drawSugg(hint) {
   box.innerHTML = sugg.map((p, i) => {
     const tag = p.c ? `<span class="kind" style="background:${CATS[p.c].hex}">${esc(CATS[p.c].label)}</span>` : '';
     return `<li><button type="button" class="opt" id="opt${i}" role="option" aria-selected="${i === active}" data-i="${i}" title="${esc(p.name + (p.addr ? ' · ' + p.addr : ''))}"><b>${tag}${esc(p.name)}</b><small>${esc(p.addr || '')}</small></button></li>`;
-  }).join('') + '<li class="hint">↑↓ 이동 · Tab/Enter 선택 · Esc 닫기</li>';
+  }).join('') + (mq.matches ? '' : '<li class="hint">↑↓ 이동 · Tab/Enter 선택 · Esc 닫기</li>');
   box.hidden = false; qEl.setAttribute('aria-expanded', 'true');
   if (active >= 0) { qEl.setAttribute('aria-activedescendant', 'opt' + active); $('opt' + active)?.scrollIntoView({ block: 'nearest' }); }
 }
