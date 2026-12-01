@@ -1,13 +1,17 @@
 // 수유실 데이터를 모아 data/nurse.json 으로 저장해요.
 // - 서울교통공사_편의시설위치정보 > 수유실 (공공데이터포털 키 DATA_GO_KR_KEY)
 // - 한국도로공사 고속도로 휴게소 편의시설 (한국도로공사 데이터포털 키 EX_API_KEY, 있을 때만)
-// 두 데이터 모두 좌표가 없어서 'q'(장소 검색어)를 넣어 두고, 화면에서 지금 보는 지역만 카카오 장소 검색으로 위치를 찾아요.
+// - 수유정보 알리미(보건복지부·인구보건복지협회) 전국 수유시설 (키 SOOYUSIL_API_KEY, 있을 때만) — 좌표가 있어요
+// 위치가 겹치는 수유실은 하나만 남겨요 (좌표가 있는 수유정보 알리미 쪽을 우선).
+// 서울교통공사·휴게소 데이터는 좌표가 없어서 'q'(장소 검색어)를 넣어 두고, 화면에서 지금 보는 지역만 카카오 장소 검색으로 위치를 찾아요.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
 const KEY = (process.env.DATA_GO_KR_KEY || '').trim();
 const EX_KEY = (process.env.EX_API_KEY || '').trim();
 const DIR = new URL('../data/', import.meta.url);
 const METRO = process.env.METRO_BASE || 'https://apis.data.go.kr/B553766/facility/getFcNrsrm';
+const SY_KEY = (process.env.SOOYUSIL_API_KEY || '').trim();
+const SY = process.env.SY_BASE || 'https://sooyusil.com/api/nursingRoomJSON.do';
 const EX = process.env.EX_BASE || 'https://data.ex.co.kr/openapi/business/conveniServiceArea';
 
 const readJson = async (n, f) => { try { return JSON.parse(await readFile(new URL(n, DIR), 'utf8')); } catch { return f; } };
@@ -89,27 +93,101 @@ async function highway() {
   return out.filter(r => !seen.has(r.n) && seen.add(r.n));
 }
 
+
+/* ---------- 수유정보 알리미 ---------- */
+const ZONES = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+// 위도·경도 항목 이름이 문서와 다를 수 있어서, 이름과 값의 범위로 찾아요
+function coordsOf(o) {
+  let lat = null, lng = null;
+  for (const [k, v] of Object.entries(o)) {
+    const n = parseFloat(v); if (!Number.isFinite(n)) continue;
+    if (/lat|위도|gpsY|ypos/i.test(k) && n > 32 && n < 39.5) lat = n;
+    else if (/lng|lon|경도|gpsX|xpos/i.test(k) && n > 124 && n < 132.5) lng = n;
+  }
+  if (lat == null || lng == null) {   // 이름으로 못 찾으면 값 범위로
+    for (const [k, v] of Object.entries(o)) {
+      if (/no|code|tel/i.test(k)) continue;
+      const n = parseFloat(v); if (!Number.isFinite(n) || !String(v).includes('.')) continue;
+      if (lat == null && n > 32 && n < 39.5) lat = n; else if (lng == null && n > 124 && n < 132.5) lng = n;
+    }
+  }
+  return lat != null && lng != null ? { lat, lng } : null;
+}
+async function sooyusil(key, probeOnly) {
+  const out = [], seen = new Set();
+  for (const zone of probeOnly ? ['서울'] : ZONES) {
+    const q = new URLSearchParams({ confirmApiKey: key, zoneName: zone });
+    const j = await getJson(`${SY}?${q}`, `수유정보 알리미 ${zone}`);
+    const items = findArray(j) || [];
+    console.log(`수유정보 알리미 ${zone}: ${items.length}곳${items[0] ? ' / 항목: ' + Object.keys(items[0]).join(', ') : ''}`);
+    if (probeOnly) return items.slice(0, 1);
+    for (const o of items) {
+      const id = pick(o, [/roomNo/i]) || JSON.stringify(o).slice(0, 80);
+      if (seen.has(id)) continue; seen.add(id);
+      const c = coordsOf(o); const name = pick(o, [/roomName|수유실/i]);
+      if (!name) continue;
+      out.push({ n: name.includes('수유') ? name : name + ' 수유실', a: pick(o, [/^address$|주소/i]), p: pick(o, [/managerTelNo|tel/i]), h: '',
+        x: [pick(o, [/^location$|상세위치/i]), pick(o, [/roomTypeName|종류/i]), pick(o, [/fatherUseNm/i])].filter(Boolean).join(' / '),
+        lat: c ? c.lat : null, lng: c ? c.lng : null, q: c ? '' : name, area: c ? '' : 'all', s: 'sy' });
+    }
+    await sleep(300);
+  }
+  return out;
+}
+
+/* ---------- 겹치는 수유실 정리 ---------- */
+const norm = t => String(t || '').replace(/수유실|수유시설|휴게소|역사|[\s·\-_.,()]/g, '').toLowerCase();
+const meters = (a, b) => { const R = 6371e3, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+function dedupe(sy, metroRows, exRows) {
+  // 1) 수유정보 알리미 안에서: 30m 안에 이름이 같거나 비슷하면 하나만
+  const keep = [];
+  for (const r of sy) {
+    const dup = keep.find(k => k.lat != null && r.lat != null && meters(k, r) < 30 && (norm(k.n).includes(norm(r.n)) || norm(r.n).includes(norm(k.n))));
+    if (!dup) keep.push(r);
+  }
+  const syNames = keep.map(r => norm(r.n) + ' ' + norm(r.a));
+  // 2) 지하철역 수유실: 수유정보 알리미에 같은 역(+같은 호선)이 있으면 지하철 쪽을 빼요
+  const metroKeep = metroRows.filter(m => {
+    const stn = norm(m.q.split(' ')[0]);          // 예: 강남역
+    const line = (m.q.match(/(\d+)호선/) || [])[1];
+    return !syNames.some(t => t.includes(stn) && (!line || !/\d+호선/.test(t) || t.includes(line + '호선')));
+  });
+  // 3) 휴게소 수유실: 같은 휴게소 이름이 있으면 휴게소 쪽을 빼요
+  const exKeep = exRows.filter(e => { const nm = norm(e.q.split(' ')[0]); return !syNames.some(t => t.includes(nm)); });
+  return { sy: keep, metro: metroKeep, ex: exKeep, removed: (sy.length - keep.length) + (metroRows.length - metroKeep.length) + (exRows.length - exKeep.length) };
+}
+
 async function main() {
   await mkdir(DIR, { recursive: true });
   const status = await readJson('status-nurse.json', {});
   const prev = await readJson('nurse.json', []);
-  const parts = { metro: prev.filter(r => r.area === 'seoul'), ex: prev.filter(r => r.area === 'all') };
+  // 이전 실행에서 받은 데이터 (중복 정리 전 원본을 따로 보관해요)
+  const raw = await readJson('nurse-raw.json', null);
+  const parts = raw || { metro: prev.filter(r => r.area === 'seoul'), ex: prev.filter(r => r.area === 'all' && r.s !== 'sy'), sy: prev.filter(r => r.s === 'sy') };
+  parts.sy = parts.sy || [];
   const jobs = [];
   if (KEY) jobs.push(['metro', metro]);
   if (EX_KEY) jobs.push(['ex', highway]); else status.ex = { state: 'nokey' };
+  if (SY_KEY) jobs.push(['sy', () => sooyusil(SY_KEY)]);
+  else status.sy = { state: 'nokey', note: '수유정보 알리미 키(SOOYUSIL_API_KEY)를 넣으면 자동으로 받아요' };
   for (const [name, fn] of jobs) {
     try {
       const rows = await fn();
       if (!rows.length) throw new Error('0건이라 기존 데이터를 그대로 둬요');
       parts[name] = rows;
-      status[name] = { state: 'ok', count: rows.length, lastSync: kst(new Date()) };
+      status[name] = { state: 'ok', count: rows.length, withCoords: rows.filter(r => r.lat != null).length, lastSync: kst(new Date()) };
       console.log(`${name}: ${rows.length}곳`);
     } catch (e) {
       status[name] = { ...(status[name] || {}), state: 'error', lastError: String(e.message).slice(0, 200), tried: kst(new Date()) };
       console.log(`${name}: 실패 - ${e.message}`);
     }
   }
-  const all = [...parts.metro, ...parts.ex];
+  const d = dedupe(parts.sy, parts.metro || [], parts.ex || []);
+  status.dedupe = { removed: d.removed, at: kst(new Date()) };
+  console.log(`겹치는 수유실 ${d.removed}곳 정리`);
+  const all = [...d.sy, ...d.metro, ...d.ex];
+  await writeJson('nurse-raw.json', parts);
   if (all.length) await writeJson('nurse.json', all);
   await writeJson('status-nurse.json', status);
 }

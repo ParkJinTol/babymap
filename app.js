@@ -58,10 +58,11 @@ async function loadData() {
       rows[k] = (Array.isArray(arr) ? arr : []).filter(o => o && o.n).map(o => ({
         n: String(o.n), a: String(o.a || ''), h: String(o.h || ''), p: String(o.p || ''), x: String(o.x || ''), q: String(o.q || ''), area: String(o.area || ''),
         lat: Number.isFinite(+o.lat) && o.lat !== null && o.lat !== '' ? +o.lat : null,
-        lng: Number.isFinite(+o.lng) && o.lng !== null && o.lng !== '' ? +o.lng : null
+        lng: Number.isFinite(+o.lng) && o.lng !== null && o.lng !== '' ? +o.lng : null, s: String(o.s || '')
       }));
     } catch (e) { /* 파일이 없으면 건너뜀 */ }
   }
+  if (rows.nurse.some(r => r.s === 'sy')) { const cr = document.querySelector('.credit'); if (cr && !cr.textContent.includes('수유정보')) cr.textContent = cr.textContent.replace('공공데이터포털(', '공공데이터포털·수유정보 알리미(보건복지부·인구보건복지협회), ').replace('(행정안전부', '(행정안전부'); }
   try {
     const st = await (await fetch('data/status.json', { cache: 'no-cache' })).json();
     const s = String(st.lastSync || '');
@@ -123,7 +124,7 @@ function render() {
   for (const k of Object.keys(CATS)) {
     if (!on[k]) continue;
     for (const r of rows[k]) {
-      if (r.lat == null) continue;
+      if (r.lat == null || r.dup) continue;
       if (q && !(r.n.includes(q) || r.a.includes(q))) continue;
       points.push({ ...r, c: k });
     }
@@ -240,7 +241,11 @@ function geoKeywords() {
       let g = null;
       if (st === S.OK && res.length) { const best = res.find(r => r.category_group_code === 'SW8') || res[0]; g = { lat: +best.y, lng: +best.x }; }
       geoCache.set('kw:' + q, g);
-      if (g) for (const x of Object.values(rows).flat()) if (x.q === q && x.lat == null) { x.lat = g.lat; x.lng = g.lng; }
+      if (g) for (const x of Object.values(rows).flat()) if (x.q === q && x.lat == null) {
+        x.lat = g.lat; x.lng = g.lng;
+        // 좌표가 있는 수유실(수유정보 알리미)과 60m 안에서 겹치면 하나만 보여요
+        if (rows.nurse.includes(x) && rows.nurse.some(o => o !== x && o.s === 'sy' && o.lat != null && dist(o, x) < 0.06)) x.dup = true;
+      }
       done++;
       if (done % 30 === 0) render();
       if (done === todo.length) { kwBusy = false; render(); } else next();
@@ -282,7 +287,7 @@ function goTo(p) { if (map && map.getLevel() > 4) map.setLevel(4); setRef(p.lat,
 function localMatches(q) {
   const out = [];
   for (const k of Object.keys(CATS)) for (const r of rows[k]) {
-    if (r.lat == null) continue;
+    if (r.lat == null || r.dup) continue;
     if (r.n.includes(q) || r.a.includes(q)) out.push({ name: r.n, addr: r.a, lat: r.lat, lng: r.lng, c: k, row: r });
     if (out.length >= 4) return out;
   }

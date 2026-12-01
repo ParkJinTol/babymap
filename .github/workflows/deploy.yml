@@ -50,6 +50,7 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           EX_API_KEY: ${{ secrets.EX_API_KEY }}
+          SOOYUSIL_API_KEY: ${{ secrets.SOOYUSIL_API_KEY }}
         run: node scripts/sync-nurse.mjs
 
       - name: 받은 데이터 저장
