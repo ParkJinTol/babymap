@@ -89,10 +89,33 @@ function popupHtml(p) {
     `<div style="margin-top:4px"><a href="https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}" target="_blank" rel="noopener">카카오맵 길찾기</a>` +
     `<a href="https://map.naver.com/p/search/${encodeURIComponent(p.a || p.n)}" target="_blank" rel="noopener">네이버지도</a></div></div>`;
 }
+const mq = matchMedia('(max-width:700px)');
+function closePop() { pop && pop.setMap(null); const sh = $('sheet'); sh.hidden = true; sh.innerHTML = ''; }
 function openPop(p) {
   const el = document.createElement('div'); el.innerHTML = popupHtml(p);
-  el.querySelector('.x').onclick = () => pop.setMap(null);
-  pop.setContent(el.firstChild); pop.setPosition(new kakao.maps.LatLng(p.lat, p.lng)); pop.setMap(map);
+  el.querySelector('.x').onclick = closePop;
+  const ll = new kakao.maps.LatLng(p.lat, p.lng);
+  if (mq.matches) {
+    // 휴대폰: 지도 위 말풍선 대신 아래에서 올라오는 정보 창으로 보여 줘요
+    pop.setMap(null);
+    const sh = $('sheet'); sh.innerHTML = ''; sh.appendChild(el.firstChild); sh.hidden = false; sh.scrollTop = 0;
+    requestAnimationFrame(() => {
+      // 정보 창에 가리지 않도록, 지도에서 보이는 부분의 가운데로 옮겨요
+      const mapH = $('map').clientHeight, cover = Math.max(0, sh.getBoundingClientRect().top < $('map').getBoundingClientRect().bottom ? $('map').getBoundingClientRect().bottom - sh.getBoundingClientRect().top : 0);
+      map.setCenter(ll); if (cover > 0) map.panBy(0, Math.min(cover, mapH * .6) / 2);
+    });
+    return;
+  }
+  pop.setContent(el.firstChild); pop.setPosition(ll); pop.setMap(map);
+  requestAnimationFrame(() => {
+    // 말풍선이 지도 밖으로 잘리면 보이는 곳까지 지도를 옮겨요
+    const c = pop.getContent(); if (!c || !c.getBoundingClientRect) return;
+    const r = c.getBoundingClientRect(), m = $('map').getBoundingClientRect(), pad = 12;
+    let dx = 0, dy = 0;
+    if (r.top < m.top + pad) dy = r.top - m.top - pad;
+    if (r.left < m.left + pad) dx = r.left - m.left - pad; else if (r.right > m.right - 60) dx = r.right - m.right + 60;
+    if (dx || dy) map.panBy(dx, dy);
+  });
 }
 function render() {
   const q = '';
@@ -247,6 +270,7 @@ function drawSugg(hint) {
 function pickSugg(i) {
   const p = sugg[i]; if (!p) return;
   qEl.value = p.name; closeSugg();
+  if (mq.matches) qEl.blur(); // 휴대폰 키보드 내리기
   if (p.c) { if (map) { map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); } setRef(p.lat, p.lng, p.name); openPop({ ...p.row, c: p.c }); }
   else goTo(p);
 }
@@ -305,6 +329,21 @@ $('sf').addEventListener('submit', e => {
     if (list.length === 1) { sugg = list; pickSugg(0); } else { sugg = list; active = 0; drawSugg(); qEl.focus(); }
   });
 });
+// 휴대폰에서는 검색창을 맨 위에 두고, 입력 중에는 광고를 숨겨 추천어가 보이게 해요
+const sbox = document.querySelector('.sbox'), sboxHome = $('status');
+function placeSearch() { if (mq.matches) $('mtop').appendChild(sbox); else sboxHome.after(sbox); fitSugg(); }
+function fitSugg() {
+  if (!mq.matches) { document.documentElement.style.removeProperty('--sugg-max'); return; }
+  const vv = window.visualViewport, h = vv ? vv.height + vv.offsetTop : innerHeight;
+  const top = qEl.getBoundingClientRect().bottom + 6;
+  document.documentElement.style.setProperty('--sugg-max', Math.max(120, h - top - 8) + 'px');
+}
+mq.addEventListener('change', () => { placeSearch(); closePop(); });
+placeSearch();
+qEl.addEventListener('focus', () => { document.body.classList.add('typing'); fitSugg(); });
+qEl.addEventListener('blur', () => setTimeout(() => document.body.classList.remove('typing'), 200));
+window.visualViewport && visualViewport.addEventListener('resize', fitSugg);
+addEventListener('resize', fitSugg);
 $('locate').onclick = () => {
   $('status').textContent = '위치를 확인하는 중…';
   if (!navigator.geolocation) { $('status').textContent = '이 브라우저는 위치를 지원하지 않아요. 지도에서 기준점을 찍어 주세요.'; return; }
@@ -321,7 +360,7 @@ function initMap() {
     styles: [{ width: '40px', height: '40px', background: 'rgba(43,38,48,.82)', borderRadius: '20px', color: '#fff', textAlign: 'center', fontWeight: '700', lineHeight: '40px', border: '3px solid #fff' }] });
   pop = new kakao.maps.CustomOverlay({ yAnchor: 1, zIndex: 20 });
   geocoder = new kakao.maps.services.Geocoder();
-  kakao.maps.event.addListener(map, 'click', e => { if (!picking) return; picking = false; $('status').textContent = ''; const ll = e.latLng; setRef(ll.getLat(), ll.getLng(), '기준점'); });
+  kakao.maps.event.addListener(map, 'click', e => { if (!picking) { if (mq.matches) closePop(); return; } picking = false; $('status').textContent = ''; const ll = e.latLng; setRef(ll.getLat(), ll.getLng(), '기준점'); });
   kakao.maps.event.addListener(map, 'idle', () => { if (!ref) renderList(); geoNearby(); geoKeywords(); });
   loadData();
 }

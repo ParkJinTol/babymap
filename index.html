@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="description" content="수유실, 기저귀 교환대, 야간 소아진료 기관을 한 지도에서 찾는 아기랑 지도">
 <link rel="icon" type="image/png" href="assets/icon-128.png">
 <link rel="apple-touch-icon" href="assets/icon-512.png">
@@ -125,10 +125,25 @@ aside>*{flex-shrink:0}
 .ref-pin::before{content:"";position:absolute;left:50%;bottom:0;width:18px;height:18px;margin-left:-9px;background:#f2a900;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .ref-pin .lbl{bottom:38px;background:#2b2630;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .chips .chip b{white-space:nowrap}
+.mtop{display:none}
+.sheet{display:none}
+@media(max-width:700px){
+ .mtop{display:block;flex:none;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);position:relative;z-index:40}
+ .mtop .sf .btn{padding:0 14px}
+ .mtop .places{max-height:var(--sugg-max,50vh)}
+ main{grid-template-rows:48% minmax(0,1fr);position:relative}
+ .sheet:not([hidden]){display:block;position:absolute;left:0;right:0;bottom:0;max-height:62%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:35;background:var(--panel);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.18);padding:10px 16px 16px}
+ .sheet::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 8px}
+ .sheet .pop{width:auto;max-width:none;box-shadow:none;border:0;padding:0;background:none;font-size:15px}
+ .sheet .pop .x{width:40px;height:40px;font-size:24px}
+ .sheet .pop a{display:inline-flex;align-items:center;min-height:40px}
+ body.typing .adbar,body.typing .sheet{display:none!important}
+}
 </style>
 </head>
 <body>
 <header><img class="logo" src="assets/icon-128.png" alt="" width="36" height="36"><h1>아기랑 지도</h1><small>수유실 · 기저귀 교환대 · 소아과 · 산부인과 · 야간 소아진료를 한 지도에</small></header>
+<div class="mtop" id="mtop"></div>
 <main>
 <aside>
  <div>
@@ -152,6 +167,7 @@ aside>*{flex-shrink:0}
  <p class="credit">데이터 출처: 공공데이터포털(행정안전부 공중화장실정보 등). 실제 운영 여부는 방문 전 확인해 주세요.</p>
 </aside>
 <div id="map" role="application" aria-label="지도"></div>
+<div class="sheet" id="sheet" hidden></div>
 </main>
 <footer class="adbar" id="adbar" aria-label="광고">
  <div class="ph">광고 영역 (구글 애드센스 승인 후 표시)</div>
