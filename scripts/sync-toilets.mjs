@@ -50,9 +50,10 @@ async function getPage(page, extra) {
       const code = findKey(j, 'resultCode'), msg = findKey(j, 'resultMsg');
       if (page === 1) console.log('응답 앞부분:', txt.slice(0, 400));
       if (code != null && !['00', '0', 'INFO-000', 'NORMAL_SERVICE'].includes(String(code))) throw new Error(`API 오류 ${code}: ${msg ?? ''}`);
+      const err = findKey(j, 'errMsg'); if (err) throw new Error(`API 오류: ${err} ${findKey(j, 'returnAuthMsg') ?? ''}`);
       return j;
     } catch (e) {
-      if (t >= 3) throw e;
+      if (t >= 3 || /API 오류/.test(e.message)) throw e;
       await new Promise(r => setTimeout(r, 2000 * t));
     }
   }
