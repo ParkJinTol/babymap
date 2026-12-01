@@ -87,7 +87,7 @@ function openPop(p) {
   pop.setContent(el.firstChild); pop.setPosition(new kakao.maps.LatLng(p.lat, p.lng)); pop.setMap(map);
 }
 function render() {
-  const q = $('q').value.trim();
+  const q = '';
   points = [];
   for (const k of Object.keys(CATS)) {
     if (!on[k]) continue;
@@ -172,7 +172,37 @@ function geoNearby() {
 
 /* ---------- 이벤트 ---------- */
 $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; on[b.dataset.k] = !on[b.dataset.k]; render(); });
-let qt; $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(render, 200); });
+/* 주소·장소 검색: 카카오 주소 검색 → 장소(키워드) 검색 순서로 찾아서 그 위치를 기준점으로 */
+function showPlaces(list) {
+  const box = $('places');
+  if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = list.map((p, i) => `<li><button type="button" data-i="${i}">${esc(p.name)}<small>${esc(p.addr)}</small></button></li>`).join('');
+  box.hidden = false;
+  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; const p = list[+b.dataset.i]; box.hidden = true; goTo(p); };
+}
+function goTo(p) { if (map && map.getLevel() > 4) map.setLevel(4); setRef(p.lat, p.lng, p.name); $('status').textContent = `'${p.name}' 주변이에요. 가까운 곳을 아래에서 확인하세요.`; }
+$('sf').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) return;
+  if (!geocoder || !window.kakao) { $('status').textContent = '지도를 불러온 뒤에 검색할 수 있어요.'; return; }
+  $('status').textContent = '찾는 중…';
+  geocoder.addressSearch(q, (res, st) => {
+    const S = kakao.maps.services.Status;
+    if (st === S.OK && res.length) {
+      const list = res.slice(0, 5).map(r => ({ name: r.road_address?.address_name || r.address_name, addr: r.address?.address_name || '', lat: +r.y, lng: +r.x }));
+      if (list.length === 1) { showPlaces([]); goTo(list[0]); } else { $('status').textContent = '어느 곳인지 골라 주세요.'; showPlaces(list); }
+      return;
+    }
+    new kakao.maps.services.Places().keywordSearch(q, (res2, st2) => {
+      if (st2 === S.OK && res2.length) {
+        const list = res2.slice(0, 6).map(r => ({ name: r.place_name, addr: r.road_address_name || r.address_name, lat: +r.y, lng: +r.x }));
+        $('status').textContent = '찾은 곳이에요. 골라 주세요.'; showPlaces(list);
+      } else { showPlaces([]); $('status').textContent = `'${q}'을(를) 찾지 못했어요. 도로명 주소나 건물 이름으로 다시 검색해 보세요.`; }
+    }, map ? { location: map.getCenter() } : {});
+  });
+});
+$('q').addEventListener('input', () => { if (!$('q').value.trim()) showPlaces([]); });
 $('locate').onclick = () => {
   $('status').textContent = '위치를 확인하는 중…';
   if (!navigator.geolocation) { $('status').textContent = '이 브라우저는 위치를 지원하지 않아요. 지도에서 기준점을 찍어 주세요.'; return; }
