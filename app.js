@@ -56,7 +56,7 @@ async function loadData() {
       if (!r.ok) continue;
       const arr = await r.json();
       rows[k] = (Array.isArray(arr) ? arr : []).filter(o => o && o.n).map(o => ({
-        n: String(o.n), a: String(o.a || ''), h: String(o.h || ''), p: String(o.p || ''), x: String(o.x || ''),
+        n: String(o.n), a: String(o.a || ''), h: String(o.h || ''), p: String(o.p || ''), x: String(o.x || ''), q: String(o.q || ''), area: String(o.area || ''),
         lat: Number.isFinite(+o.lat) && o.lat !== null && o.lat !== '' ? +o.lat : null,
         lng: Number.isFinite(+o.lng) && o.lng !== null && o.lng !== '' ? +o.lng : null
       }));
@@ -69,7 +69,7 @@ async function loadData() {
   } catch (e) { $('syncText').textContent = ''; }
   // 데이터가 아직 없는 분류는 버튼에 '준비 중' 표시
   for (const k of Object.keys(CATS)) CATS[k].empty = !rows[k].length;
-  render(); fitAll(); geoNearby();
+  render(); fitAll(); geoNearby(); geoKeywords();
 }
 
 /* ---------- 지도 그리기 ---------- */
@@ -196,6 +196,36 @@ function geoNearby() {
   }, 600);
 }
 
+/* 주소 대신 장소 이름만 있는 곳(지하철역·휴게소 수유실): 카카오 장소 검색으로 위치를 찾음 (저장하지 않음)
+   - 서울 지하철역은 지도가 서울 근처를 보고 있을 때만, 휴게소는 지도를 볼 때 한 번 */
+let kwBusy = false;
+function inSeoul(c) { return c.lat > 37.40 && c.lat < 37.72 && c.lng > 126.76 && c.lng < 127.20; }
+function geoKeywords() {
+  if (!map || kwBusy || !window.kakao || !kakao.maps.services) return;
+  const c = center(), lv = map.getLevel();
+  const todo = [...new Set(Object.values(rows).flat()
+    .filter(x => x.lat == null && x.q && !geoCache.has('kw:' + x.q) && ((x.area === 'seoul' && inSeoul(c) && lv <= 8) || (x.area === 'all' && lv <= 9)))
+    .map(x => x.q))];
+  if (!todo.length) return;
+  kwBusy = true;
+  const places = new kakao.maps.services.Places(), S = kakao.maps.services.Status;
+  let i = 0, done = 0;
+  const next = () => {
+    if (i >= todo.length) return;
+    const q = todo[i++];
+    places.keywordSearch(q, (res, st) => {
+      let g = null;
+      if (st === S.OK && res.length) { const best = res.find(r => r.category_group_code === 'SW8') || res[0]; g = { lat: +best.y, lng: +best.x }; }
+      geoCache.set('kw:' + q, g);
+      if (g) for (const x of Object.values(rows).flat()) if (x.q === q && x.lat == null) { x.lat = g.lat; x.lng = g.lng; }
+      done++;
+      if (done % 30 === 0) render();
+      if (done === todo.length) { kwBusy = false; render(); } else next();
+    });
+  };
+  for (let k = 0; k < 4; k++) next();
+}
+
 /* ---------- 이벤트 ---------- */
 $('pager').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b || b.disabled) return; listPage = +b.dataset.p; renderList(); $('list').scrollIntoView({ block: 'nearest' }); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; on[b.dataset.k] = !on[b.dataset.k]; render(); });
@@ -292,7 +322,7 @@ function initMap() {
   pop = new kakao.maps.CustomOverlay({ yAnchor: 1, zIndex: 20 });
   geocoder = new kakao.maps.services.Geocoder();
   kakao.maps.event.addListener(map, 'click', e => { if (!picking) return; picking = false; $('status').textContent = ''; const ll = e.latLng; setRef(ll.getLat(), ll.getLng(), '기준점'); });
-  kakao.maps.event.addListener(map, 'idle', () => { if (!ref) renderList(); geoNearby(); });
+  kakao.maps.event.addListener(map, 'idle', () => { if (!ref) renderList(); geoNearby(); geoKeywords(); });
   loadData();
 }
 if (window.kakao && kakao.maps && kakao.maps.load) kakao.maps.load(initMap);

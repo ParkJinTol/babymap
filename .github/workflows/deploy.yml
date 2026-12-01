@@ -43,8 +43,17 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/sync-hospitals.mjs
 
+      - name: 수유실 받기 (서울교통공사·고속도로 휴게소)
+        id: sync3
+        if: github.event_name != 'push' || hashFiles('data/status-nurse.json') == ''
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          EX_API_KEY: ${{ secrets.EX_API_KEY }}
+        run: node scripts/sync-nurse.mjs
+
       - name: 받은 데이터 저장
-        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped'
+        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped' || steps.sync3.outcome != 'skipped'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
