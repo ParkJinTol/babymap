@@ -48,20 +48,22 @@ async function getPage(page, extra) {
       if (txt.trimStart().startsWith('<')) throw new Error('API 오류: ' + txt.slice(0, 300));
       const j = JSON.parse(txt);
       const code = findKey(j, 'resultCode'), msg = findKey(j, 'resultMsg');
-      if (page === 1) console.log('응답 앞부분:', txt.slice(0, 400));
+      if (page === 1) { const it = findItems(j); console.log('응답 항목 이름:', it && it[0] ? Object.keys(it[0]).join(', ') : txt.slice(0, 400)); }
       if (code != null && !['00', '0', 'INFO-000', 'NORMAL_SERVICE'].includes(String(code))) throw new Error(`API 오류 ${code}: ${msg ?? ''}`);
       const err = findKey(j, 'errMsg'); if (err) throw new Error(`API 오류: ${err} ${findKey(j, 'returnAuthMsg') ?? ''}`);
       return j;
     } catch (e) {
-      if (t >= 3 || /API 오류/.test(e.message)) throw e;
-      await new Promise(r => setTimeout(r, 2000 * t));
+      const fatal = /SERVICE_KEY|NOT_REGISTERED|DEADLINE|ACCESS_DENIED|PERMISSION|LIMITED_NUMBER/i.test(e.message);
+      if (t >= 6 || fatal) throw e;
+      console.log(`  ${page}쪽 재시도 ${t}/5: ${String(e.message).slice(0, 80)}`);
+      await new Promise(r => setTimeout(r, (process.env.FAST ? 10 : 5000) * t));
     }
   }
 }
 
 // 항목 이름은 공식 문서에 없어서, 이름 패턴으로 찾아요
 const pick = (o, res) => { const ks = Object.keys(o); for (const r of res) { const k = ks.find(k => r.test(k)); if (k && o[k] != null && String(o[k]).trim() !== '') return String(o[k]).trim(); } return ''; };
-const diaperKey = o => Object.keys(o).find(k => /DIAPER|기저귀/i.test(k) && !/PLC|LOC|PSTN|장소|위치/i.test(k));
+const diaperKey = o => Object.keys(o).find(k => /DIAP|기저귀/i.test(k) && !/PLC|LOC|PSTN|장소|위치/i.test(k));
 const hasDiaper = v => /^\s*(Y|O|1|있|유|설치)/i.test(String(v ?? ''));
 function compact(o) {
   const lat = parseFloat(pick(o, [/WGS84.*(LAT|위도)/i, /^LAT$|_LAT$|위도/i]));
@@ -71,7 +73,7 @@ function compact(o) {
     a: pick(o, [/ROAD_NM_ADDR|도로명/i, /LOTNO_ADDR|지번/i, /ADDR|주소/i]),
     h: pick(o, [/OPN.*(HR|HOUR|TM|TIME)|개방시간/i]),
     p: pick(o, [/TELNO|TEL|전화/i]),
-    x: pick(o, [/DIAPER.*(PLC|LOC|PSTN)|기저귀.*(장소|위치)/i]),
+    x: pick(o, [/DIAP.*(PLC|LOC|PSTN)|기저귀.*(장소|위치)/i]),
     lat: lat > 32 && lat < 39.5 ? lat : null,
     lng: lng > 124 && lng < 132.5 ? lng : null
   };
@@ -88,15 +90,30 @@ async function main() {
 
   const now = new Date();
   const meta = await readJson('meta.json', {});
-  const full = !meta.lastFull || (now - new Date(meta.lastFull)) > FULL_EVERY_DAYS * 86400e3;
-  const store = full ? {} : await readJson('toilets-store.json', {});
+  const resuming = !!meta.resumePage;                     // 지난번 전체 다운로드가 중간에 끊겼으면 이어서
+  const full = resuming || !meta.lastFull || (now - new Date(meta.lastFull)) > FULL_EVERY_DAYS * 86400e3;
+  const store = (full && !resuming) ? {} : await readJson('toilets-store.json', {});
   // 조회 조건은 한국시간 기준 yyyyMMddHHmmss (조금 겹치게 1시간 앞에서부터)
   const extra = full ? '' : `&${encodeURIComponent('cond[DAT_UPDT_PNT::GTE]')}=${kstStamp(new Date(new Date(meta.lastSync) - 3600e3))}`;
 
-  let page = 1, got = 0, total = -1, changed = 0, fields = null, dk = null;
+  let page = resuming ? meta.resumePage : 1, got = resuming ? (meta.resumeGot || 0) : 0, total = -1, changed = 0, fields = null, dk = null;
+  if (resuming) console.log(`지난번에 끊긴 ${page}쪽부터 이어서 받아요`);
   for (;;) {
-    const j = await getPage(page, extra);
-    if (page === 1) total = findTotal(j);
+    let j;
+    try { j = await getPage(page, extra); }
+    catch (e) {
+      if (full && !/SERVICE_KEY|NOT_REGISTERED|DEADLINE|ACCESS_DENIED|PERMISSION/i.test(e.message)) {
+        // 받은 데까지 저장해 두고 다음 실행 때 이어서 받기
+        await writeJson('toilets-store.json', store);
+        await writeJson('toilets.json', Object.values(store));
+        await writeJson('meta.json', { ...meta, resumePage: page, resumeGot: got, resumeStarted: meta.resumeStarted || now.toISOString() });
+        await writeJson('status.json', { state: 'partial', lastSync: kstStamp(now), count: Object.keys(store).length, received: got, total, lastError: String(e.message).slice(0, 200) });
+        console.log(`중간 저장: ${got}건까지 받음, 다음 실행 때 ${page}쪽부터 이어서 받아요`);
+        return;
+      }
+      throw e;
+    }
+    if (total < 0) total = findTotal(j);
     const items = findItems(j);
     if (!items || !items.length) break;
     for (const it of items) {
@@ -109,6 +126,7 @@ async function main() {
     got += items.length;
     if (page % 50 === 0) console.log(`${got} / ${total}`);
     if (total >= 0 && got >= total) break;
+    await new Promise(r => setTimeout(r, 150));
     if (page > 2000) break;
     page++;
   }
@@ -117,7 +135,7 @@ async function main() {
   const list = Object.values(store);
   await writeJson('toilets-store.json', store);
   await writeJson('toilets.json', list);
-  await writeJson('meta.json', { lastSync: now.toISOString(), lastFull: full ? now.toISOString() : meta.lastFull });
+  await writeJson('meta.json', { lastSync: (meta.resumeStarted && full) ? meta.resumeStarted : now.toISOString(), lastFull: full ? now.toISOString() : meta.lastFull });
   await writeJson('status.json', {
     state: 'ok', lastSync: kstStamp(now), mode: full ? 'full' : 'update',
     count: list.length, received: got, changed, diaperField: dk || '', fields: fields || []
