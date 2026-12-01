@@ -58,8 +58,8 @@ async function metro() {
       const stn = pick(o, [/stnNm|역명/i]).replace(/역$/, ''), line = pick(o, [/lineNm|호선/i]);
       if (!stn) continue;
       const where = [pick(o, [/gateInoutSe|게이트/i]), pick(o, [/stnFlr|층/i]), pick(o, [/dtlPstn|상세위치|위치/i])].filter(Boolean).join(' · ');
-      out.push({ n: `${stn}역 ${line} 수유실`.replace(/\s+/g, ' ').trim(), a: `${stn}역 (${line || '서울지하철'})`, p: pick(o, [/telno|전화/i]), h: pick(o, [/utztnPsbltyHr|운영시간|이용시간/i]),
-        x: [where, pick(o, [/nrsrmUtztnMth|이용방법/i])].filter(Boolean).join(' / '), lat: null, lng: null, q: `${stn}역 ${line}`.trim(), area: 'seoul' });
+      out.push({ n: `${stn}역 ${line} 수유실`.replace(/\s+/g, ' ').trim(), a: `${stn}역 (${line || '서울지하철'})`, p: pick(o, [/telno|전화/i]), h: pick(o, [/utztn.*Hr|운영시간|이용시간/i]),
+        x: [where, pick(o, [/exitNo/i]) ? pick(o, [/exitNo/i]) + '번 출구 쪽' : '', +o.dprSwchbrdCnt > 0 ? `기저귀교환대 ${o.dprSwchbrdCnt}개` : '', pick(o, [/nrsrmUtztnMth|이용방법/i])].filter(Boolean).join(' / '), lat: null, lng: null, q: `${stn}역 ${line}`.trim(), area: 'seoul' });
     }
     if (!items.length || (total >= 0 && page * 1000 >= total)) break;
     await sleep(150);
