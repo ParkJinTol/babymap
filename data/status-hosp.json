@@ -1,1 +1,1 @@
-{"peds":{"state":"ok","count":15347,"lastSync":"20261201123528"},"obgy":{"state":"ok","count":4271,"lastSync":"20261201123552"},"night":{"state":"error","lastError":"API 오류: SERVICE_KEY_IS_NOT_REGISTERED_ERROR","tried":"20261201123552"}}
+{"peds":{"state":"ok","count":3092,"lastSync":"20261201124032"},"obgy":{"state":"ok","count":2305,"lastSync":"20261201124052"},"night":{"state":"error","lastError":"API 오류: SERVICE_KEY_IS_NOT_REGISTERED_ERROR","tried":"20261201124053"}}
