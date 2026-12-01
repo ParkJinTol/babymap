@@ -22,6 +22,7 @@ async function get(params, label) {
       const q = new URLSearchParams({ serviceKey: KEY, type: 'json', ...params });
       const res = await fetch(`${BASE}?${q}`, { signal: AbortSignal.timeout(60000) });
       const txt = await res.text();
+      if (params.pageIndex === 1 && ['A001', 'A003'].includes(params.instlPlaceCd)) console.log(`  응답 미리보기(${params.instlPlaceCd}, HTTP ${res.status}): ${txt.slice(0, 400).replace(/\s+/g, ' ')}`);
       if (txt.trimStart().startsWith('<')) throw new Error('API 오류: ' + (txt.match(/<returnAuthMsg>([^<]*)/)?.[1] || txt.match(/<errMsg>([^<]*)/)?.[1] || txt.slice(0, 150)));
       const j = JSON.parse(txt);
       const code = findKey(j, 'resultCode');
