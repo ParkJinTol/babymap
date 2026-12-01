@@ -126,6 +126,13 @@ aside>*{flex-shrink:0}
 .ref-pin .lbl{bottom:38px;background:#2b2630;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .chips .chip b{white-space:nowrap}
 button,a,input,.chip,.opt{touch-action:manipulation;-webkit-tap-highlight-color:rgba(0,0,0,.08)}
+.pickbar{position:absolute;left:8px;right:8px;top:8px;z-index:30;background:var(--panel);color:var(--ink);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.2);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;max-width:520px}
+.pickbar p{margin:0;font-size:14px;flex:1 1 200px}
+.pickbar div{display:flex;gap:6px}
+.pickbar .btn{min-height:40px;padding:0 12px;font-size:14px}
+.pickcross{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;z-index:25;pointer-events:none}
+.pickcross::before,.pickcross::after{content:"";position:absolute;background:#e5484d;box-shadow:0 0 0 2px #fff;border-radius:2px}
+.pickcross::before{left:17px;top:0;width:3px;height:36px}.pickcross::after{top:17px;left:0;height:3px;width:36px}
 .mtop{display:none}
 .sheet{display:none}
 @media(max-width:700px){

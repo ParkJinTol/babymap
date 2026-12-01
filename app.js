@@ -19,7 +19,7 @@ for (const c of Object.values(CATS)) c.color = c.hex;
 const on = { nurse: true, diaper: true, night: true, peds: true, obgy: true };
 const rows = { nurse: [], diaper: [], night: [], peds: [], obgy: [] };
 const PAGE = 10; let listPage = 1, lastBaseKey = '';
-let ref = null, picking = false, map = null, clusterer = null, refMarker = null, pop = null, geocoder = null, points = [];
+let geoMsg = '', ref = null, picking = false, map = null, clusterer = null, refMarker = null, pop = null, geocoder = null, points = [];
 const geoCache = new Map(); let geoBusy = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -132,7 +132,7 @@ function render() {
     clusterer.clear();
     clusterer.addMarkers(points.map(p => {
       const m = new kakao.maps.Marker({ position: new kakao.maps.LatLng(p.lat, p.lng), image: img(p.c), title: p.n });
-      kakao.maps.event.addListener(m, 'click', () => openPop(p)); return m;
+      kakao.maps.event.addListener(m, 'click', () => { if (picking) finishPick(p.lat, p.lng); else openPop(p); }); return m;
     }));
   }
   renderChips(); renderList();
@@ -200,7 +200,7 @@ function geoNearby() {
       const sido = r.region_1depth_name.slice(0, 2), gu = r.region_2depth_name;
       const todo = [...new Set(missing.filter(x => !geoCache.has(x.a) && x.a.includes(gu) && x.a.includes(sido)).map(x => x.a))].slice(0, 300);
       if (!todo.length) return;
-      geoBusy = true; $('status').textContent = `${gu} 주변 위치를 찾는 중… (${todo.length}곳)`;
+      geoBusy = true; if (!picking) $('status').textContent = geoMsg = `${gu} 주변 위치를 찾는 중… (${todo.length}곳)`;
       let i = 0, done = 0;
       const next = () => {
         if (i >= todo.length) return;
@@ -211,7 +211,7 @@ function geoNearby() {
           if (g) for (const x of missing) if (x.a === addr) { x.lat = g.lat; x.lng = g.lng; }
           done++;
           if (done % 40 === 0) render();
-          if (done === todo.length) { geoBusy = false; $('status').textContent = ''; render(); } else next();
+          if (done === todo.length) { geoBusy = false; if ($('status').textContent === geoMsg) $('status').textContent = ''; render(); } else next();
         });
       };
       for (let k = 0; k < 4; k++) next();
@@ -368,7 +368,24 @@ $('locate').onclick = () => {
   navigator.geolocation.getCurrentPosition(p => { $('status').textContent = ''; setRef(p.coords.latitude, p.coords.longitude, '내 위치', 'me'); },
     () => { $('status').textContent = '위치를 가져오지 못했어요. "지도에서 기준점 찍기"를 써 주세요.'; }, { enableHighAccuracy: true, timeout: 10000 });
 };
-$('pick').onclick = () => { picking = true; $('status').textContent = '지도에서 원하는 곳을 눌러 주세요.'; };
+// 기준점 찍기: 지도 위에 안내와 가운데 + 표시를 띄워요.
+// 지도를 움직여 + 를 맞추고 '여기로 정하기'를 누르거나, 원하는 곳(핀 위도 괜찮아요)을 바로 눌러도 돼요.
+function startPick() {
+  if (!map) return;
+  picking = true; closePop(); stopPickUI();
+  const bar = document.createElement('div'); bar.className = 'pickbar'; bar.id = 'pickbar';
+  bar.innerHTML = '<p>지도를 움직여 <b>+</b> 를 원하는 곳에 맞추거나, 그곳을 바로 눌러 주세요.</p><div><button type="button" class="btn" id="pickOk">여기로 정하기</button><button type="button" class="btn ghost" id="pickNo">취소</button></div>';
+  const cross = document.createElement('div'); cross.className = 'pickcross'; cross.id = 'pickcross'; cross.setAttribute('aria-hidden', 'true');
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'wheel']) bar.addEventListener(ev, e => e.stopPropagation());
+  $('map').append(bar, cross);
+  bar.querySelector('#pickOk').onclick = () => { const c = map.getCenter(); finishPick(c.getLat(), c.getLng()); };
+  bar.querySelector('#pickNo').onclick = () => { picking = false; stopPickUI(); $('status').textContent = ''; };
+  $('status').textContent = '지도에서 기준점을 정해 주세요.';
+  $('map').scrollIntoView({ block: 'nearest' });
+}
+function stopPickUI() { $('pickbar')?.remove(); $('pickcross')?.remove(); }
+function finishPick(lat, lng) { picking = false; stopPickUI(); $('status').textContent = ''; setRef(lat, lng, '기준점'); }
+$('pick').onclick = startPick;
 
 function initMap() {
   const st = CFG.START || {};
@@ -378,7 +395,7 @@ function initMap() {
     styles: [{ width: '40px', height: '40px', background: 'rgba(43,38,48,.82)', borderRadius: '20px', color: '#fff', textAlign: 'center', fontWeight: '700', lineHeight: '40px', border: '3px solid #fff' }] });
   pop = new kakao.maps.CustomOverlay({ yAnchor: 1, zIndex: 20 });
   geocoder = new kakao.maps.services.Geocoder();
-  kakao.maps.event.addListener(map, 'click', e => { if (!picking) { if (mq.matches) closePop(); return; } picking = false; $('status').textContent = ''; const ll = e.latLng; setRef(ll.getLat(), ll.getLng(), '기준점'); });
+  kakao.maps.event.addListener(map, 'click', e => { if (!picking) { if (mq.matches) closePop(); return; } const ll = e.latLng; finishPick(ll.getLat(), ll.getLng()); });
   kakao.maps.event.addListener(map, 'idle', () => { if (!ref) renderList(); geoNearby(); geoKeywords(); });
   loadData();
 }
