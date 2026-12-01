@@ -94,11 +94,14 @@ async function night() {
       if (!s || !c) continue;
       times.push(`${DAY[d]} ${s.slice(0, 2)}:${s.slice(2)}~${c.slice(0, 2)}:${c.slice(2)}`);
       if (d <= 5 && +c >= 2000) late = true;
-      if (d >= 6) weekend = true;
+      if (d >= 7) weekend = true;                        // 일요일·공휴일 (토요일 오전 진료는 흔해서 제외)
     }
+    // 이름에 소아·아동이 들어간 곳 또는 달빛어린이병원만 (일반 의원 제외)
+    const kidsy = /소아|아동|어린이|키즈|아이/.test(o.dutyName || '') || /달빛/.test((o.dutyEtc || '') + (o.dutyInf || '') + (o.dutyName || ''));
+    if (!kidsy) continue;
     if (!late && !weekend) continue;
     const lat = num(o.wgs84Lat), lng = num(o.wgs84Lon);
-    out.push({ n: o.dutyName || '', a: o.dutyAddr || '', p: o.dutyTel1 || '', h: times.join(' · '), x: [late ? '평일 야간' : '', weekend ? '주말·휴일' : ''].filter(Boolean).join(', '),
+    out.push({ n: o.dutyName || '', a: o.dutyAddr || '', p: o.dutyTel1 || '', h: times.join(' · '), x: [/달빛/.test((o.dutyEtc || '') + (o.dutyInf || '') + (o.dutyName || '')) ? '달빛어린이병원' : '', late ? '평일 야간' : '', weekend ? '일요일·공휴일' : ''].filter(Boolean).join(', '),
       lat: lat && lng && inKorea(lat, lng) ? lat : null, lng: lat && lng && inKorea(lat, lng) ? lng : null });
   }
   return out.filter(o => o.n);
