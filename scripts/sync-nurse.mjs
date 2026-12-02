@@ -73,12 +73,25 @@ async function metro() {
 
 async function highway() {
   const out = [];
-  let pages = 1, total = 0;
+  let pages = 1, total = 0, rows = 99;
   for (let page = 1; page <= pages && page < 60; page++) {
-    const q = new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: 99, pageNo: page });
-    const j = await getJson(`${EX}?${q}`, `휴게소 ${page}쪽`);
-    const items = findArray(j) || [];
-    if (page === 1) { pages = +(j.pageSize || 1); console.log(`휴게소 편의시설: 전체 ${j.count}건, ${pages}쪽 / 항목: ${items[0] ? Object.keys(items[0]).join(', ') : '-'}`); }
+    const q = new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: rows, pageNo: page });
+    let j;
+    try { j = await getJson(`${EX}?${q}`, `휴게소 ${page}쪽`); }
+    catch (e) { if (page > 1) { console.log(`  휴게소 ${page}쪽 건너뜀: ${e.message}`); continue; } throw e; }
+    let items = findArray(j) || [];
+    if (page === 1) {
+      const count = +(j.count || 0); pages = +(j.pageSize || 1);
+      console.log(`휴게소 편의시설: 전체 ${count}건, ${pages}쪽 / 항목: ${items[0] ? Object.keys(items[0]).join(', ') : '-'}`);
+      // 2쪽부터 오류가 나는 경우가 있어서, 전체 건수를 한 번에 요청해 봐요
+      if (pages > 1 && count) {
+        try {
+          const j2 = await getJson(`${EX}?${new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: count, pageNo: 1 })}`, '휴게소 전체');
+          const all = findArray(j2) || [];
+          if (all.length > items.length) { items = all; pages = 1; console.log(`  한 번에 ${all.length}건 받음`); }
+        } catch (e) { console.log('  한 번에 받기 실패, 쪽별로 받아요'); }
+      }
+    }
     total += items.length;
     for (const o of items) {
       const conv = String(o.convenience || '');
