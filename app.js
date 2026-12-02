@@ -19,7 +19,7 @@ const CATS = {
   play:   { label: '어린이 놀이시설', hex: '#0b8fd1', file: 'data/play.json',    x: '구분' }
 };
 for (const c of Object.values(CATS)) c.color = c.hex;
-const on = { nurse: true, diaper: true, night: true, peds: true, obgy: true, er: true, pharm: true, play: false }; // 놀이시설은 수가 많아 처음엔 꺼 둬요
+const on = { nurse: true, diaper: true, night: false, peds: false, obgy: false, er: false, pharm: false, play: false }; // 처음엔 수유실·기저귀 교환대만 켜요
 const rows = { nurse: [], diaper: [], night: [], peds: [], obgy: [], er: [], pharm: [], play: [] };
 
 /* ---------- 지금 문 연 곳 ----------
