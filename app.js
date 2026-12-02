@@ -524,3 +524,27 @@ else {
   loadData();
 }
 }
+
+/* ---------- 오늘 방문자 수 ----------
+   Firebase(woodybori) Firestore에 날짜별 숫자 하나만 저장해요. 같은 휴대폰·브라우저는 하루 한 번만 세요.
+   개인정보는 보내지 않아요. */
+(async function todayVisitors() {
+  const el = $('today'); if (!el) return;
+  const FS = 'https://firestore.googleapis.com/v1/projects/woodybori/databases/(default)/documents';
+  const KEY = 'AIzaSyAI4HX1D63hQSQMol5-CIG455UMY-YUn_0';
+  const kst = new Date(Date.now() + 9 * 3600e3), day = kst.toISOString().slice(0, 10).replace(/-/g, '');
+  const doc = `visits/babymap-${day}`;
+  let n = null, seen = false;
+  try { seen = localStorage.getItem('babymap.visit') === day; } catch (e) {}
+  try {
+    if (!seen) {
+      const r = await fetch(`${FS}:commit?key=${KEY}`.replace('/documents:commit', '/documents:commit'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ writes: [{ transform: { document: `projects/woodybori/databases/(default)/documents/${doc}`, fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: '1' } }] } }] })
+      });
+      if (r.ok) { const j = await r.json(); n = +(j.writeResults?.[0]?.transformResults?.[0]?.integerValue || 0); try { localStorage.setItem('babymap.visit', day); } catch (e) {} }
+    }
+    if (n == null) { const r = await fetch(`${FS}/${doc}?key=${KEY}`); n = r.ok ? +((await r.json()).fields?.n?.integerValue || 0) : (r.status === 404 ? 0 : null); }
+  } catch (e) {}
+  if (n != null) { el.innerHTML = `<b>TODAY</b> ${n.toLocaleString()}`; el.hidden = false; }
+})();

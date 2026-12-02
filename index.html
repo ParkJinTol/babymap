@@ -166,6 +166,7 @@ li .nm .open{font-style:normal;font-size:11px;font-weight:700;color:#2f9e44;marg
 @media(max-width:700px){.sheet .pop .act{min-height:42px;font-size:14px}.sheet .pop .act{background:var(--panel);color:var(--ink);border-color:var(--line)}}
 .intro{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.65}
 .intro h2{font-size:16px;margin:0 0 6px}.intro h3{font-size:15px;margin:12px 0 4px}.intro ul{margin:0;padding-left:18px}.intro li{margin:3px 0}.intro a{color:#3f5bd1}.intro .links{margin-top:10px;color:var(--sub)}
+.today{flex:none;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:2px 8px;white-space:nowrap}.today b{color:var(--accent,#ef6f6c);font-weight:800;margin-right:3px;letter-spacing:.3px}
 .howto{margin-left:auto;flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:18px;border:1.5px solid var(--line);color:var(--ink);font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}
 .howto:hover{background:rgba(127,127,127,.1)}
 .mtop{display:none}
@@ -185,7 +186,7 @@ li .nm .open{font-style:normal;font-size:11px;font-weight:700;color:#2f9e44;marg
 </style>
 </head>
 <body>
-<header><img class="logo" src="assets/icon-128.png" alt="" width="36" height="36"><h1>아기랑 지도</h1><small>수유실 · 기저귀 교환대 · 소아과 · 산부인과 · 야간 소아진료를 한 지도에</small><a class="howto" href="guide/how-to-use.html">사용법</a></header>
+<header><img class="logo" src="assets/icon-128.png" alt="" width="36" height="36"><h1>아기랑 지도</h1><span class="today" id="today" hidden></span><small>수유실 · 기저귀 교환대 · 소아과 · 산부인과 · 야간 소아진료를 한 지도에</small><a class="howto" href="guide/how-to-use.html">사용법</a></header>
 <div class="mtop" id="mtop"></div>
 <main>
 <aside>
