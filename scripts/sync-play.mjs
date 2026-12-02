@@ -13,8 +13,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 function findKey(o, key) { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === key) return v; const r = findKey(v, key); if (r !== undefined) return r; } return undefined; }
 
 // 누구나 갈 수 있는 곳만 (설치장소 이름 기준)
-const OPEN = /도시공원|공원|휴게소|대규모점포|점포|놀이제공|식품접객|박물관|미술관|도서관|자연휴양림|휴양|공공|청사|관광|체육|아동복지|육아|키즈/;
-const CLOSED = /주택|아파트|어린이집|유치원|학교|종교|의료기관|목욕/;
+const OPEN = /도시공원|공원|휴게소|대규모점포|점포|놀이제공|식품접객|박물관|미술관|도서관|자연휴양림|휴양|공공|청사|관광|체육|육아|키즈/;
+const CLOSED = /주택|아파트|어린이집|유치원|학교|학원|종교|의료기관|목욕|아동복지/;
 
 async function get(params, label) {
   for (let t = 1; ; t++) {
