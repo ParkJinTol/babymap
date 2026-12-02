@@ -88,7 +88,19 @@ async function highway() {
           const r = await fetch(`${EX}?${new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: 9, pageNo: sp })}`, { signal: AbortSignal.timeout(30000) });
           const t = await r.text(); if (t.trimStart().startsWith('<')) throw new Error('html');
           sub.push(...(findArray(JSON.parse(t)) || []));
-        } catch (e2) { console.log(`  휴게소 ${page}쪽-${k} 건너뜀 (9건)`); }
+        } catch (e2) {
+          // 그래도 안 되면 1건씩 받아서 문제 있는 건만 빼요
+          let miss = 0;
+          for (let m = 1; m <= 9; m++) {
+            try {
+              const r = await fetch(`${EX}?${new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: 1, pageNo: (sp - 1) * 9 + m })}`, { signal: AbortSignal.timeout(30000) });
+              const t = await r.text(); if (t.trimStart().startsWith('<')) throw new Error('html');
+              sub.push(...(findArray(JSON.parse(t)) || []));
+            } catch (e3) { miss++; }
+            await sleep(120);
+          }
+          console.log(`  휴게소 ${page}쪽-${k}: ${miss}건 건너뜀`);
+        }
         await sleep(150);
       }
       console.log(`  휴게소 ${page}쪽: 나눠서 ${sub.length}건 받음`);
