@@ -523,7 +523,6 @@ else {
   $('map').innerHTML = '<div class="maperr"><b>카카오 지도를 불러오지 못했어요.</b><br>카카오디벨로퍼스의 JavaScript SDK 도메인에 이 사이트 주소가 등록돼 있는지 확인해 주세요.</div>';
   loadData();
 }
-}
 
 /* ---------- 오늘 방문자 수 ----------
    Firebase(woodybori) Firestore에 날짜별 숫자 하나만 저장해요. 같은 휴대폰·브라우저는 하루 한 번만 세요.
@@ -548,3 +547,4 @@ else {
   } catch (e) {}
   if (n != null) { el.innerHTML = `<b>TODAY</b> ${n.toLocaleString()}`; el.hidden = false; }
 })();
+}
