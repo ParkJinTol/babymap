@@ -78,8 +78,23 @@ async function highway() {
     const q = new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: rows, pageNo: page });
     let j;
     try { j = await getJson(`${EX}?${q}`, `휴게소 ${page}쪽`); }
-    catch (e) { if (page > 1) { console.log(`  휴게소 ${page}쪽 건너뜀: ${e.message}`); continue; } throw e; }
-    let items = findArray(j) || [];
+    catch (e) {
+      if (page === 1) throw e;
+      // 이 쪽은 서버 오류가 나요. 9건씩 잘게 나눠 다시 받아서(99 = 9×11) 문제 있는 몇 건만 건너뛰어요
+      const sub = [];
+      for (let k = 1; k <= 11; k++) {
+        const sp = (page - 1) * 11 + k;
+        try {
+          const r = await fetch(`${EX}?${new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: 9, pageNo: sp })}`, { signal: AbortSignal.timeout(30000) });
+          const t = await r.text(); if (t.trimStart().startsWith('<')) throw new Error('html');
+          sub.push(...(findArray(JSON.parse(t)) || []));
+        } catch (e2) { console.log(`  휴게소 ${page}쪽-${k} 건너뜀 (9건)`); }
+        await sleep(150);
+      }
+      console.log(`  휴게소 ${page}쪽: 나눠서 ${sub.length}건 받음`);
+      j = { _items: sub };
+    }
+    let items = j._items || findArray(j) || [];
     if (page === 1) {
       const count = +(j.count || 0); pages = +(j.pageSize || 1);
       console.log(`휴게소 편의시설: 전체 ${count}건, ${pages}쪽 / 항목: ${items[0] ? Object.keys(items[0]).join(', ') : '-'}`);
