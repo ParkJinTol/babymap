@@ -73,22 +73,27 @@ async function metro() {
 
 async function highway() {
   const out = [];
-  for (let page = 1; page < 30; page++) {
-    const q = new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: 100, pageNo: page });
+  let pages = 1, total = 0;
+  for (let page = 1; page <= pages && page < 60; page++) {
+    const q = new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: 99, pageNo: page });
     const j = await getJson(`${EX}?${q}`, `휴게소 ${page}쪽`);
     const items = findArray(j) || [];
-    if (page === 1) console.log(`휴게소 편의시설: 항목: ${items[0] ? Object.keys(items[0]).join(', ') : '-'}`);
+    if (page === 1) { pages = +(j.pageSize || 1); console.log(`휴게소 편의시설: 전체 ${j.count}건, ${pages}쪽 / 항목: ${items[0] ? Object.keys(items[0]).join(', ') : '-'}`); }
+    total += items.length;
     for (const o of items) {
-      if (!/수유/.test(JSON.stringify(o))) continue;              // 수유실 정보가 있는 휴게소만
+      const conv = String(o.convenience || '');
+      if (!/수유/.test(conv + JSON.stringify(o))) continue;     // 수유실이 있는 휴게소만
       const name = pick(o, [/serviceAreaName|unitName|휴게소명/i]);
-      if (!name) continue;
+      if (!name || /주유소/.test(name)) continue;
       const nm = /휴게소$/.test(name) ? name : name + '휴게소';
-      const dir = pick(o, [/direction|방향/i]), route = pick(o, [/routeName|노선/i]);
-      out.push({ n: `${nm}${dir ? ' (' + dir + ')' : ''} 수유실`, a: [route, dir].filter(Boolean).join(' · '), p: pick(o, [/telNo|tel|전화/i]), h: '', x: '휴게소 내 수유실', lat: null, lng: null, q: `${nm}${dir ? ' ' + dir : ''}`, area: 'all' });
+      const dir = pick(o, [/^direction$|방향/i]), route = pick(o, [/routeName|노선/i]);
+      const extra = conv.split(/[|,\/]/).map(t => t.trim()).filter(t => /키즈|유아|아기|어린이/.test(t));
+      out.push({ n: `${nm}${dir ? ' (' + dir + ')' : ''} 수유실`, a: o.svarAddr || [route, dir].filter(Boolean).join(' · '), p: pick(o, [/telNo|tel|전화/i]), h: '',
+        x: ['휴게소 내 수유실', [route, dir].filter(Boolean).join(' '), ...extra].filter(Boolean).join(' · '), lat: null, lng: null, q: `${nm}${dir ? ' ' + dir : ''}`, area: 'all' });
     }
-    if (items.length < 100) break;
     await sleep(150);
   }
+  console.log(`휴게소 편의시설 ${total}건 확인`);
   const seen = new Set();
   return out.filter(r => !seen.has(r.n) && seen.add(r.n));
 }
