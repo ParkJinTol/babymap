@@ -1,4 +1,4 @@
-/* 사이트 메뉴 (아기랑 지도 ↔ 우리 달력)
+/* 사이트 메뉴 (아기랑 지도 ↔ 부부대공)
    두 사이트가 함께 쓰는 파일이에요. 메뉴에 항목을 추가하려면 아래 SITES에 한 줄 넣으면 돼요.
    사용법: <script src="/babymap/site-nav.js" defer></script> */
 (function () {
@@ -13,7 +13,7 @@
   window.addEventListener('appinstalled', function () { deferred = null; standalone = true; refreshInstall(); });
   var SITES = [
     { name: '아기랑 지도', desc: '수유실·기저귀 교환대·소아과 지도', href: '/babymap/', icon: '/babymap/assets/icon-128.png' },
-    { name: '우리 달력', desc: '부부 공유 달력', href: '/uri-calendar/', icon: '/uri-calendar/icons/icon-192.png' }
+    { name: '부부대공', desc: '부부 공유 달력', href: '/uri-calendar/', icon: '/uri-calendar/icons/icon-192.png' }
   ];
   var here = location.pathname;
   var css = '' +
@@ -101,6 +101,6 @@
     // '홈 화면에 추가'는 세 줄 메뉴 안에서만 보여요
   }
   place(); refreshInstall();
-  // 로그인 후에 머리말이 나타나는 페이지(우리 달력)도 따라가요
+  // 로그인 후에 머리말이 나타나는 페이지(부부대공)도 따라가요
   if (header) new MutationObserver(place).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
 })();
