@@ -165,7 +165,14 @@ button,a,input,.chip,.opt{touch-action:manipulation;-webkit-tap-highlight-color:
 li .nm .open{font-style:normal;font-size:11px;font-weight:700;color:#2f9e44;margin-left:4px}
 @media(max-width:700px){.sheet .pop .act{min-height:42px;font-size:14px}.sheet .pop .act{background:var(--panel);color:var(--ink);border-color:var(--line)}}
 .intro{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.65}
-.intro h2{font-size:16px;margin:0 0 6px}.intro h3{font-size:15px;margin:12px 0 4px}.intro ul{margin:0;padding-left:18px}.intro li{margin:3px 0}.intro a{color:#3f5bd1}.intro .links{margin-top:10px;color:var(--sub)}
+.intro h2{font-size:16px;margin:0 0 6px}.intro h3{font-size:15px;margin:16px 0 8px}
+.guide-cards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.guide-cards a{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:inherit;text-decoration:none;font-weight:600;font-size:14.5px;transition:background .15s,border-color .15s}
+.guide-cards a:hover,.guide-cards a:active{background:light-dark(#f7f5ff,#2a2633);border-color:light-dark(#c9c3f0,#4a4458)}
+.guide-cards .gi{flex:none;width:34px;height:34px;border-radius:10px;background:light-dark(#f3f0fb,#2a2633);display:grid;place-items:center;font-size:18px}
+.guide-cards .gt{flex:1;min-width:0}.guide-cards .gc{flex:none;color:var(--mute);font-size:22px;line-height:1}
+.intro .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.intro .links a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:light-dark(#f3f0fb,#2a2633);color:inherit;text-decoration:none;font-size:13.5px;font-weight:600}
 .today{flex:none;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:2px 8px;white-space:nowrap}.today b{color:var(--accent,#ef6f6c);font-weight:800;margin-right:3px;letter-spacing:.3px}
 .howto{margin-left:auto;flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:18px;border:1.5px solid var(--line);color:var(--ink);font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}
 .howto:hover{background:rgba(127,127,127,.1)}
@@ -213,16 +220,16 @@ li .nm .open{font-style:normal;font-size:11px;font-weight:700;color:#2f9e44;marg
   <h2>아기랑 지도는 이런 곳이에요</h2>
   <p>아이와 외출할 때 필요한 수유실, 기저귀 교환대가 있는 화장실, 밤과 휴일에 진료하는 소아과, 응급실, 문 연 약국, 어린이 놀이시설을 공공데이터로 모아 한 지도에서 보여 줘요. 위쪽에서 주소를 검색하거나 '내 위치'를 누르면 가까운 순으로 볼 수 있어요.</p>
   <h3>육아 외출 가이드</h3>
-  <ul>
-   <li><a href="guide/outing-checklist.html">아기와 첫 외출 준비물 체크리스트</a></li>
-   <li><a href="guide/nursing-room.html">수유실 찾는 법과 이용할 때 알아 둘 점</a></li>
-   <li><a href="guide/diaper-changing.html">밖에서 기저귀 갈 때 위생과 안전 수칙</a></li>
-   <li><a href="guide/night-care.html">밤이나 휴일에 아이가 아플 때 어디로 가야 할까</a></li>
-   <li><a href="guide/pharmacy.html">휴일·심야에 문 여는 약국 찾기와 상비약 준비</a></li>
-   <li><a href="guide/travel.html">지하철과 고속도로 휴게소에서 아기와 이동하기</a></li>
-   <li><a href="guide/how-to-use.html">아기랑 지도 사용법</a></li>
+  <ul class="guide-cards">
+   <li><a href="guide/outing-checklist.html"><span class="gi" aria-hidden="true">🎒</span><span class="gt">첫 외출 준비물 체크리스트</span><span class="gc" aria-hidden="true">›</span></a></li>
+   <li><a href="guide/nursing-room.html"><span class="gi" aria-hidden="true">🍼</span><span class="gt">수유실 찾는 법과 이용 팁</span><span class="gc" aria-hidden="true">›</span></a></li>
+   <li><a href="guide/diaper-changing.html"><span class="gi" aria-hidden="true">🧷</span><span class="gt">밖에서 기저귀 갈 때 위생·안전</span><span class="gc" aria-hidden="true">›</span></a></li>
+   <li><a href="guide/night-care.html"><span class="gi" aria-hidden="true">🌙</span><span class="gt">밤·휴일에 아이가 아플 때</span><span class="gc" aria-hidden="true">›</span></a></li>
+   <li><a href="guide/pharmacy.html"><span class="gi" aria-hidden="true">💊</span><span class="gt">휴일·심야 약국과 상비약</span><span class="gc" aria-hidden="true">›</span></a></li>
+   <li><a href="guide/travel.html"><span class="gi" aria-hidden="true">🚇</span><span class="gt">지하철·휴게소에서 아기와 이동</span><span class="gc" aria-hidden="true">›</span></a></li>
+   <li><a href="guide/how-to-use.html"><span class="gi" aria-hidden="true">🗺️</span><span class="gt">아기랑 지도 사용법</span><span class="gc" aria-hidden="true">›</span></a></li>
   </ul>
-  <p class="links"><a href="about.html">소개</a> · <a href="guide/">가이드 전체</a></p>
+  <p class="links"><a href="about.html">아기랑 지도 소개</a><a href="guide/">가이드 전체 보기</a></p>
  </section>
 </aside>
 <div id="map" role="application" aria-label="지도"></div>

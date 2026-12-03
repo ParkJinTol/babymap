@@ -13,7 +13,7 @@
   window.addEventListener('appinstalled', function () { deferred = null; standalone = true; refreshInstall(); });
   var SITES = [
     { name: '아기랑 지도', desc: '수유실·기저귀 교환대·소아과 지도', href: '/babymap/', icon: '/babymap/assets/icon-128.png' },
-    { name: '부부대공', desc: '부부 공유 달력', href: '/uri-calendar/', icon: '/uri-calendar/icons/icon-192.png' }
+    { name: '부부대공', badge: 'beta', desc: '부부 공유 달력', href: '/uri-calendar/', icon: '/uri-calendar/icons/icon-192.png' }
   ];
   var here = location.pathname;
   var css = '' +
@@ -29,6 +29,7 @@
     '.pjn-item{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;text-decoration:none;color:inherit;min-height:56px}' +
     '.pjn-item:hover{background:#f6f1ec}.pjn-item[aria-current=page]{background:#fdeceb}' +
     '.pjn-item img{width:40px;height:40px;border-radius:10px;flex:none}' +
+    '.pjn-beta{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid #2445c8;border-radius:999px;color:#2445c8;font:700 10px/16px system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;vertical-align:2px}' +
     '.pjn-item b{display:block;font-size:16px}.pjn-item small{display:block;color:#6f6876;font-size:13px}' +
     '@media (prefers-reduced-motion:reduce){.pjn-panel,.pjn-dim{transition:none}}' +
     '.pjn-inst{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1.5px solid currentColor;background:transparent;color:inherit;font:600 13px/1 "Pretendard","Apple SD Gothic Neo",sans-serif;cursor:pointer;white-space:nowrap;flex:none;margin-left:auto}' +
@@ -52,7 +53,7 @@
     '<div class="pjn-head">바로가기<button type="button" class="pjn-x" aria-label="메뉴 닫기">×</button></div>' +
     SITES.map(function (s) {
       var cur = here.indexOf(s.href) === 0;
-      return '<a class="pjn-item" href="' + s.href + '"' + (cur ? ' aria-current="page"' : '') + '><img src="' + s.icon + '" alt=""><span><b>' + s.name + '</b><small>' + s.desc + '</small></span></a>';
+      return '<a class="pjn-item" href="' + s.href + '"' + (cur ? ' aria-current="page"' : '') + '><img src="' + s.icon + '" alt=""><span><b>' + s.name + (s.badge ? '<span class="pjn-beta">' + s.badge + '</span>' : '') + '</b><small>' + s.desc + '</small></span></a>';
     }).join('') + '<button type="button" class="pjn-add" hidden>＋ 이 사이트를 홈 화면에 추가</button>' +
     '<div class="pjn-links"><a href="/babymap/guide/">육아 외출 가이드</a><a href="/babymap/about.html">아기랑 지도 소개</a><a href="/babymap/privacy.html">개인정보처리방침</a></div></nav>';
   document.body.appendChild(wrap);
