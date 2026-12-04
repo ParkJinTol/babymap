@@ -59,9 +59,14 @@ const dist = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat
 const fmt = k => k < 1 ? Math.round(k * 1000) + 'm' : k.toFixed(1) + 'km';
 
 /* ---------- 광고 ----------
-   광고 영역(하단)에 애드센스 광고 칸을 넣어요.
-   - 애드센스 승인 전에는 광고가 비어 있고 안내 문구만 보여요.
+   - 모바일: "가까운 곳" 목록 첫 페이지 안에 광고 한 칸 (위치는 매번 무작위, 지도·검색·버튼과 떨어진 자리)
+   - 컴퓨터: 화면 아래 광고 영역
+   - 광고가 실제로 채워졌을 때만 보이고, 비어 있으면 자리도 차지하지 않아요. 그냥 스크롤해서 넘기면 돼요.
+   - 목록이 다시 그려져도 광고는 새로 부르지 않고 같은 칸을 옮겨 붙여요 (애드센스 정책: 자동 새로고침 금지)
    - 승인 후 config.js에 ADSENSE_SLOT(광고 단위 번호)을 넣으면 그 광고 단위로 표시돼요. */
+const AD_IN_LIST = matchMedia('(max-width: 700px)').matches;
+const AD_POS = 1 + Math.floor(Math.random() * 7);   // 첫 페이지 2~8번째 자리 중 하나 (맨 위는 비워 둬요)
+let adLi = null;
 if (CFG.ADSENSE_CLIENT) {
   if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
     const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
@@ -73,11 +78,25 @@ if (CFG.ADSENSE_CLIENT) {
   if (CFG.ADSENSE_SLOT) ins.dataset.adSlot = CFG.ADSENSE_SLOT;
   ins.dataset.adFormat = 'horizontal'; ins.dataset.fullWidthResponsive = 'true';
   if (CFG.ADSENSE_TEST) ins.dataset.adtest = 'on';
-  $('adbar').appendChild(ins);
+  let box;
+  if (AD_IN_LIST) {
+    $('adbar').remove();
+    adLi = document.createElement('li'); adLi.className = 'list-ad empty'; adLi.setAttribute('aria-label', '광고');
+    adLi.innerHTML = '<span class="list-ad-tag">광고</span>'; adLi.appendChild(ins); box = adLi;
+    $('list').appendChild(adLi);
+  } else { box = $('adbar'); box.appendChild(ins); }
   try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
-  const ph = $('adbar').querySelector('.ph');
-  const watch = () => { const st = ins.getAttribute('data-ad-status'); $('adbar').classList.toggle('empty', st !== 'filled'); if (st === 'filled') { if (ph) ph.remove(); } else if (ph) { ph.textContent = st === 'unfilled' ? '광고 영역 (아직 표시할 광고가 없어요 · 애드센스 승인 후 채워져요)' : '광고 영역 (애드센스 연결됨 · 승인 후 광고가 표시돼요)'; } };
+  const ph = box.querySelector('.ph');
+  const watch = () => { const st = ins.getAttribute('data-ad-status'); box.classList.toggle('empty', st !== 'filled'); if (st === 'filled') { if (ph) ph.remove(); } else if (ph) { ph.textContent = st === 'unfilled' ? '광고 영역 (아직 표시할 광고가 없어요 · 애드센스 승인 후 채워져요)' : '광고 영역 (애드센스 연결됨 · 승인 후 광고가 표시돼요)'; } };
   watch(); new MutationObserver(watch).observe(ins, { attributes: true, attributeFilter: ['data-ad-status'] });
+}
+// 목록을 다시 그린 뒤 광고 칸을 첫 페이지의 정해 둔 자리(장소가 적으면 맨 끝)에 다시 붙여요. 2페이지부터는 숨겨요
+function placeListAd(page) {
+  if (!adLi) return;
+  const items = $('list').querySelectorAll(':scope > li:not(.list-ad)');
+  if (page !== 1 || !items.length || items[0].classList.contains('help')) { $('list').appendChild(adLi); adLi.hidden = true; return; }
+  adLi.hidden = false;
+  items[Math.min(AD_POS, items.length) - 1].after(adLi);
 }
 
 /* ---------- 데이터 ---------- */
@@ -221,8 +240,10 @@ function renderList() {
   const pages = Math.max(1, Math.ceil(near.length / PAGE));
   listPage = Math.min(listPage, pages);
   const shown = near.slice((listPage - 1) * PAGE, listPage * PAGE);
-  if (!near.length) { $('list').innerHTML = `<li class="help" style="padding:8px">${geoBusy ? '이 동네 위치를 찾는 중이에요…' : '이 근처에 표시할 곳이 없어요. 지도를 옮기거나 확대해 보세요.'}</li>`; $('pager').innerHTML = ''; return; }
+  if (adLi && adLi.parentNode) adLi.remove();   // 다시 그리기 전에 광고 칸을 떼어 두었다가 다시 붙여요
+  if (!near.length) { $('list').innerHTML = `<li class="help" style="padding:8px">${geoBusy ? '이 동네 위치를 찾는 중이에요…' : '이 근처에 표시할 곳이 없어요. 지도를 옮기거나 확대해 보세요.'}</li>`; $('pager').innerHTML = ''; placeListAd(0); return; }
   $('list').innerHTML = shown.map(({ p, d }, i) => `<li><button data-i="${i}" title="${esc(p.n + (p.a ? ' · ' + p.a : ''))}"><span class="dot" style="background:${CATS[p.c].color}"></span><span class="nm">${favs.has(favKey(p)) ? '★ ' : ''}${esc(p.n)}${openNow(p.h) === true ? ' <i class="open">영업 중</i>' : ''}</span><span class="km">${fmt(d)}</span><span class="ad">${esc(CATS[p.c].label)} · ${esc(p.a)}</span></button></li>`).join('');
+  placeListAd(listPage);
   $('list').onclick = e => { const b = e.target.closest('button'); if (!b || !map) return; const p = shown[+b.dataset.i].p; map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); openPop(p); };
   // 페이지 버튼 (10개씩)
   if (pages <= 1) { $('pager').innerHTML = ''; return; }
