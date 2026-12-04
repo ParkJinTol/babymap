@@ -1,5 +1,5 @@
 # 안내 글 페이지 생성기: articles 목록을 HTML로 만들어요. (python3 guide/build.py)
-import html, os, json, datetime
+import html, os, json, datetime, re
 D = os.path.dirname(os.path.abspath(__file__))
 SITE = 'https://parkjintol.github.io'
 UPDATED = '2026-12-02'
@@ -179,12 +179,21 @@ ARTICLES = [
 '''),
 ]
 
+# 글 맨 아래 광고 한 칸 (애드센스가 채웠을 때만 보이고, 비어 있으면 자리를 차지하지 않아요)
+_cfg = open(os.path.join(D, '..', 'config.js')).read()
+_slot = (re.search(r"ADSENSE_SLOT:\s*'([0-9]*)'", _cfg) or [None, ''])[1]
+AD = ('<div class="g-ad" aria-label="광고"><span class="g-ad-tag">광고</span>'
+      '<ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5551416494388126"'
+      + (f' data-ad-slot="{_slot}"' if _slot else '') +
+      ' data-ad-format="auto" data-full-width-responsive="true"></ins>'
+      '<script>(adsbygoogle=window.adsbygoogle||[]).push({});</script></div>')
+
 def page(a):
     url = f"{SITE}/babymap/guide/{a['slug']}.html"
     others = ''.join(f'<li><a href="{o["slug"]}.html">{html.escape(o["title"])}</a></li>' for o in ARTICLES if o is not a)
     return (HEAD.format(title=html.escape(a['title']), desc=html.escape(a['desc']), url=url) +
       f'<nav class="crumb"><a href="/babymap/guide/">육아 외출 가이드</a></nav><article><h1>{html.escape(a["title"])}</h1>'
-      f'<p class="meta">아기랑 지도 · {UPDATED} 업데이트</p>{a["body"]}</article>'
+      f'<p class="meta">아기랑 지도 · {UPDATED} 업데이트</p>{a["body"]}</article>' + AD +
       f'<aside class="cta"><p>가까운 수유실·기저귀 교환대·야간 소아진료를 지도에서 바로 찾아보세요.</p><a class="btn" href="/babymap/">아기랑 지도 열기</a></aside>'
       f'<section class="more"><h2>다른 글</h2><ul>{others}</ul></section>' + FOOT)
 

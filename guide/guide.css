@@ -18,3 +18,6 @@ li{margin:4px 0}.lead{font-size:17px;color:var(--sub)}
 .foot{border-top:1px solid var(--line);padding:20px 18px 32px;text-align:center;color:var(--sub);font-size:13px}
 .foot nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin-bottom:8px}.foot a{color:var(--sub)}
 table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left}
+.g-ad{margin:28px 0 8px;padding:22px 10px 10px;border:1px solid var(--line);border-radius:14px;position:relative}
+.g-ad-tag{position:absolute;top:4px;left:12px;font-size:11px;color:var(--sub)}
+.g-ad:not(:has(ins[data-ad-status="filled"])){height:0;margin:0;padding:0;border:0;overflow:hidden}
