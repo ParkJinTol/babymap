@@ -188,14 +188,17 @@ AD = ('<div class="g-ad" aria-label="광고"><span class="g-ad-tag">광고</span
       ' data-ad-format="auto" data-full-width-responsive="true"></ins>'
       '<script>(adsbygoogle=window.adsbygoogle||[]).push({});</script></div>')
 
+# 지도 첫 화면의 가이드 카드와 같은 아이콘
+ICON = {'outing-checklist': '🎒', 'nursing-room': '🍼', 'diaper-changing': '🧷', 'night-care': '🌙', 'pharmacy': '💊', 'travel': '🚇', 'how-to-use': '🗺️'}
+
 def page(a):
     url = f"{SITE}/babymap/guide/{a['slug']}.html"
-    others = ''.join(f'<li><a href="{o["slug"]}.html">{html.escape(o["title"])}</a></li>' for o in ARTICLES if o is not a)
+    others = ''.join(f'<li><a href="{o["slug"]}.html"><span class="gi" aria-hidden="true">{ICON.get(o["slug"], "📄")}</span><span class="gt">{html.escape(o["title"])}</span><span class="gc" aria-hidden="true">›</span></a></li>' for o in ARTICLES if o is not a)
     return (HEAD.format(title=html.escape(a['title']), desc=html.escape(a['desc']), url=url) +
       f'<nav class="crumb"><a href="/babymap/guide/">육아 외출 가이드</a></nav><article><h1>{html.escape(a["title"])}</h1>'
       f'<p class="meta">아기랑 지도 · {UPDATED} 업데이트</p>{a["body"]}</article>' + AD +
       f'<aside class="cta"><p>가까운 수유실·기저귀 교환대·야간 소아진료를 지도에서 바로 찾아보세요.</p><a class="btn" href="/babymap/">아기랑 지도 열기</a></aside>'
-      f'<section class="more"><h2>다른 글</h2><ul>{others}</ul></section>' + FOOT)
+      f'<section class="more"><h2>다른 글</h2><ul class="guide-cards">{others}</ul></section>' + FOOT)
 
 for a in ARTICLES:
     open(os.path.join(D, a['slug'] + '.html'), 'w').write(page(a))
