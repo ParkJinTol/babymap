@@ -19,7 +19,9 @@ li{margin:4px 0}.lead{font-size:17px;color:var(--sub)}
 table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left}
 .g-ad{margin:28px 0 8px;padding:22px 10px 10px;border:1px solid var(--line);border-radius:14px;position:relative}
 .g-ad-tag{position:absolute;top:4px;left:12px;font-size:11px;color:var(--sub)}
-.g-ad:not(:has(ins[data-ad-status="filled"])){height:0;margin:0;padding:0;border:0;overflow:hidden}
+.g-ad:not(:has(ins[data-ad-status="filled"])){border-style:dashed;min-height:120px}
+.g-ad:not(:has(ins[data-ad-status="filled"]))::after{content:"광고 자리";position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);font-size:13px;pointer-events:none}
+.g-ad:not(:has(ins[data-ad-status="filled"])) ins{position:absolute;left:10px;right:10px;top:22px;height:88px;overflow:hidden}
 /* 다른 글: 지도 첫 화면의 가이드 카드와 같은 모양 */
 .guide-cards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .guide-cards li{margin:0}
