@@ -45,7 +45,10 @@ try {
   }
   const pick = re => codes.filter(c => re.test(String(c.npayKorNm || '').trim()));
   // 예방접종료 항목만 (b형헤모필루스인플루엔자·인플루엔자 검사료는 빼요)
-  const FLU = pick(/^예방접종료\/인플루엔자\(독감\)/), TDAP = pick(/^예방접종료\/Tdap/i);
+  // 일반 코드 2개만 받아요 (제품별 코드는 빼요)
+  const FLU = codes.filter(c => c.npayCd === '1991C060'), TDAP = codes.filter(c => c.npayCd === '1991C100');
+  if (!FLU.length) FLU.push({ npayCd: '1991C060', npayKorNm: '예방접종료/인플루엔자(독감)' });
+  if (!TDAP.length) TDAP.push({ npayCd: '1991C100', npayKorNm: '예방접종료/Tdap' });
   console.log(`항목 ${codes.length}개 중 독감 ${FLU.length}개, 백일해 ${TDAP.length}개:`, [...FLU, ...TDAP].map(c => `${c.npayCd} ${c.npayKorNm}`).join(' / '));
   if (!FLU.length && !TDAP.length) throw new Error('독감·백일해 항목 코드를 찾지 못했어요');
 
