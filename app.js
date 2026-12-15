@@ -21,7 +21,7 @@ const CATS = {
   kids:   { label: '키즈카페',        hex: '#ff7eb6', kakao: ['키즈카페'],         x: '분류' },          // 카카오 장소 검색
   lib:    { label: '어린이도서관·문화센터', hex: '#6c8e2f', kakao: ['어린이도서관', '문화센터'], x: '분류' },
   elev:   { label: '역 엘리베이터',   hex: '#5b6170', file: 'data/elevator.json', x: '위치' },         // OpenStreetMap
-  price:  { label: '💉 독감·백일해 가격', hex: '#0f9d8a', file: 'data/vaxprice.json', x: '종별' },   // 심평원 비급여진료비 (출처 표시)
+  price:  { label: '💉 독감·백일해 접종', hex: '#0f9d8a', file: 'data/vaxprice.json', x: '종별' },   // 심평원 비급여진료비 (출처 표시)
   place:  { label: '검색한 장소',     hex: '#555b66', hidden: true,              x: '분류' }
 };
 for (const c of Object.values(CATS)) c.color = c.hex;
@@ -132,18 +132,6 @@ function img(cat) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="${c}" stroke="#fff" stroke-width="3"/></svg>`;
   return pinImg[cat] = new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), new kakao.maps.Size(s, s), { offset: new kakao.maps.Point(s / 2, s / 2) });
 }
-/* ----- 접종 가격: 동네 최저가 (지금 지도 기준점 5km 안, 가격 있는 병원 중 가장 싼 곳) ----- */
-const wonRange = r => r[0] === r[1] ? `${r[0].toLocaleString()}원` : `${r[0].toLocaleString()}~${r[1].toLocaleString()}원`;
-let lowCache = { key: '', flu: Infinity, tdap: Infinity };
-function lowest() {
-  const b = ref || (map ? center() : null); if (!b) return lowCache;
-  const key = b.lat.toFixed(3) + ',' + b.lng.toFixed(3) + ':' + rows.price.length;
-  if (key === lowCache.key) return lowCache;
-  const near = rows.price.filter(r => r.lat && dist(b, r) <= 5);
-  lowCache = { key, flu: Math.min(...near.filter(r => r.flu).map(r => r.flu[0]), Infinity), tdap: Math.min(...near.filter(r => r.tdap).map(r => r.tdap[0]), Infinity) };
-  return lowCache;
-}
-const isLow = (p, k) => p[k] && Number.isFinite(lowest()[k]) && p[k][0] === lowest()[k];
 function popupHtml(p) {
   const c = CATS[p.c], st = openNow(p.h), fav = favs.has(favKey(p));
   return `<div class="pop"><button class="x" aria-label="닫기">×</button><span class="tag" style="background:${c.hex}">${esc(c.label)}</span>` +
@@ -152,8 +140,8 @@ function popupHtml(p) {
     (p.a ? `<div>${esc(p.a)}</div>` : '') + (p.x ? `<div>${esc(c.x)}: ${esc(p.x)}</div>` : '') +
     (p.h ? `<div>시간: ${esc(p.h)}</div>` : '') + (p.p ? `<div>전화: <a class="tel" href="tel:${esc(p.p.replace(/[^0-9+]/g, ''))}">${esc(p.p)}</a></div>` : '') +
     (ref ? `<div>기준점에서 ${fmt(dist(ref, p))}</div>` : '') +
-    (p.flu || p.tdap ? `<div class="price">${p.flu ? `<div>독감(인플루엔자) <b>${wonRange(p.flu)}</b>${isLow(p, 'flu') ? ' <i class="low">동네 최저가</i>' : ''}</div>` : ''}${p.tdap ? `<div>백일해(Tdap) <b>${wonRange(p.tdap)}</b>${isLow(p, 'tdap') ? ' <i class="low">동네 최저가</i>' : ''}</div>` : ''}` +
-      `<small>${p.d ? `${p.d.slice(0, 4)}.${p.d.slice(4, 6)}.${p.d.slice(6, 8)} 병원이 신고한 가격이라 지금과 다를 수 있어요. 방문 전 전화로 확인해 주세요. ` : ''}아기 백일해(DTaP)·어린이 독감은 국가예방접종이라 무료예요.<br>출처: 건강보험심사평가원 비급여진료비정보</small></div>` : '') +
+    (p.flu || p.tdap ? `<div class="price"><div>${[p.flu && '독감(인플루엔자)', p.tdap && '백일해(Tdap)'].filter(Boolean).map(t => `<b>${t}</b>`).join(' · ')} 접종 가능</div>` +
+      `<small>병원이 심평원에 신고한 정보라 지금과 다를 수 있어요. 방문 전 전화로 확인해 주세요. 아기 백일해(DTaP)·어린이 독감은 국가예방접종이라 무료예요.<br>출처: 건강보험심사평가원 비급여진료비정보</small></div>` : '') +
     `<div class="links"><a class="go" href="https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}" target="_blank" rel="noopener">🧭 길찾기</a>` +
     `<a href="https://map.naver.com/p/search/${encodeURIComponent(p.a || p.n)}" target="_blank" rel="noopener">네이버지도</a>` +
     (['peds', 'night', 'moon'].includes(p.c) ? `<a href="https://nip.kdca.go.kr/irhp/index.jsp" target="_blank" rel="noopener">💉 예방접종 병원 확인</a>` : '') + `</div>` +
@@ -261,7 +249,7 @@ function renderList() {
   listPage = Math.min(listPage, pages);
   const shown = near.slice((listPage - 1) * PAGE, listPage * PAGE);
   if (!near.length) { $('list').innerHTML = `<li class="help" style="padding:8px">${geoBusy ? '이 동네 위치를 찾는 중이에요…' : '이 근처에 표시할 곳이 없어요. 지도를 옮기거나 확대해 보세요.'}</li>`; $('pager').innerHTML = ''; return; }
-  $('list').innerHTML = shown.map(({ p, d }, i) => `<li><button data-i="${i}" title="${esc(p.n + (p.a ? ' · ' + p.a : ''))}"><span class="dot" style="background:${CATS[p.c].color}"></span><span class="nm">${favs.has(favKey(p)) ? '★ ' : ''}${esc(p.n)}${openNow(p.h) === true ? ' <i class="open">영업 중</i>' : ''}</span><span class="km">${fmt(d)}</span><span class="ad">${p.flu || p.tdap ? `<b class="pr">${[p.flu && `독감 ${p.flu[0].toLocaleString()}원`, p.tdap && `백일해 ${p.tdap[0].toLocaleString()}원`].filter(Boolean).join(' · ')}</b>${isLow(p, 'flu') || isLow(p, 'tdap') ? ' <i class="low">동네 최저가</i>' : ''} · ` : ''}${esc(CATS[p.c].label)} · ${esc(p.a)}</span></button></li>`).join('') + (on.price ? `<li class="help src">접종 가격 출처: 건강보험심사평가원 비급여진료비정보 (공공누리 제1유형)</li>` : '');
+  $('list').innerHTML = shown.map(({ p, d }, i) => `<li><button data-i="${i}" title="${esc(p.n + (p.a ? ' · ' + p.a : ''))}"><span class="dot" style="background:${CATS[p.c].color}"></span><span class="nm">${favs.has(favKey(p)) ? '★ ' : ''}${esc(p.n)}${openNow(p.h) === true ? ' <i class="open">영업 중</i>' : ''}</span><span class="km">${fmt(d)}</span><span class="ad">${p.flu || p.tdap ? `<b class="pr">${[p.flu && '독감', p.tdap && '백일해'].filter(Boolean).join('·')} 접종</b> · ` : ''}${esc(CATS[p.c].label)} · ${esc(p.a)}</span></button></li>`).join('') + (on.price ? `<li class="help src">접종 정보 출처: 건강보험심사평가원 비급여진료비정보 (공공누리 제1유형)</li>` : '');
   $('list').onclick = e => { const b = e.target.closest('button'); if (!b || !map) return; const p = shown[+b.dataset.i].p; map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); openPop(p); };
   // 페이지 버튼 (10개씩)
   if (pages <= 1) { $('pager').innerHTML = ''; return; }

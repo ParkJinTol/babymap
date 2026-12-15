@@ -58,13 +58,23 @@ try {
   // 심평원 호출이 느려서 항목마다 최대 MAX_PAGES쪽(쪽당 ROWS건)만 받아요
   const ROWS = +process.env.ROWS || 500, MAX_PAGES = +process.env.MAX_PAGES || 4;
   const T0 = Date.now(), BUDGET = 15 * 60e3; let cut = false;
+  // 항목 코드 매개변수 이름을 확인해요 (0건이면 다른 이름으로)
+  let PARAM = 'itemCd';
+  for (const name of ['itemCd', 'npayCd', 'mdivCd']) {
+    try {
+      const r = await fetch(`${BASE}/${sumOp}?${new URLSearchParams({ serviceKey: KEY, pageNo: 1, numOfRows: 2, [name]: FLU[0].npayCd })}`, { signal: AbortSignal.timeout(150000) });
+      const x = await r.text(); const p = parse(x);
+      console.log(`  매개변수 ${name}: ${p.total}건`, x.replace(/\s+/g, ' ').slice(0, 400));
+      if (p.total > 0) { PARAM = name; break; }
+    } catch (e) { console.log(`  매개변수 ${name}: ${e.message}`); }
+  }
   const byHosp = new Map();
   let fails = 0;
   for (const [kind, list] of [['flu', FLU], ['tdap', TDAP]]) for (const c of list) {
     for (let page = 1; page <= MAX_PAGES; page++) {
       if (Date.now() - T0 > BUDGET) { cut = true; break; }
       let p;
-      try { p = await call(`${BASE}/${sumOp}`, { pageNo: page, numOfRows: ROWS, itemCd: c.npayCd }, 3); }
+      try { p = await call(`${BASE}/${sumOp}`, { pageNo: page, numOfRows: ROWS, [PARAM]: c.npayCd }, 3); }
       catch (e) { fails++; console.log(`  ${c.npayCd} ${page}쪽 건너뜀: ${String(e.message).slice(0, 60)}`); if (fails > 30) throw e; if (page === 1) break; continue; }
       if (page === 1) console.log(`  ${c.npayCd}: ${p.total}건`);
       for (const o of p.items) {
