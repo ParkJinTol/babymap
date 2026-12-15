@@ -66,8 +66,16 @@ jobs:
         continue-on-error: true
         run: node scripts/sync-elevator.mjs
 
+      - name: 독감·백일해 접종 가격 받기 (심평원, 일주일에 한 번)
+        id: sync6
+        if: github.event_name != 'push' || hashFiles('data/status-vaxprice.json') == ''
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/sync-vaxprice.mjs
+
       - name: 받은 데이터 저장
-        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped' || steps.sync3.outcome != 'skipped' || steps.sync4.outcome != 'skipped' || steps.sync5.outcome != 'skipped'
+        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped' || steps.sync3.outcome != 'skipped' || steps.sync4.outcome != 'skipped' || steps.sync5.outcome != 'skipped' || steps.sync6.outcome != 'skipped'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
