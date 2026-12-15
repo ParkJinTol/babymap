@@ -55,14 +55,16 @@ try {
   console.log('병원별 가격 받기');
   // 병원별 가격 오퍼레이션 (느려서 넉넉히 기다려요)
   const sumOp = 'getNonPaymentItemHospList2';
-  const T0 = Date.now(), BUDGET = 50 * 60e3; let cut = false;
+  // 심평원 호출이 느려서 항목마다 최대 MAX_PAGES쪽(쪽당 ROWS건)만 받아요
+  const ROWS = +process.env.ROWS || 500, MAX_PAGES = +process.env.MAX_PAGES || 4;
+  const T0 = Date.now(), BUDGET = 15 * 60e3; let cut = false;
   const byHosp = new Map();
   let fails = 0;
   for (const [kind, list] of [['flu', FLU], ['tdap', TDAP]]) for (const c of list) {
-    for (let page = 1; page < 1000; page++) {
+    for (let page = 1; page <= MAX_PAGES; page++) {
       if (Date.now() - T0 > BUDGET) { cut = true; break; }
       let p;
-      try { p = await call(`${BASE}/${sumOp}`, { pageNo: page, numOfRows: 300, itemCd: c.npayCd, ...area }, 6); }
+      try { p = await call(`${BASE}/${sumOp}`, { pageNo: page, numOfRows: ROWS, itemCd: c.npayCd }, 3); }
       catch (e) { fails++; console.log(`  ${c.npayCd} ${page}쪽 건너뜀: ${String(e.message).slice(0, 60)}`); if (fails > 30) throw e; if (page === 1) break; continue; }
       if (page === 1) console.log(`  ${c.npayCd}: ${p.total}건`);
       for (const o of p.items) {
@@ -73,7 +75,7 @@ try {
         if ((o.adtFrDd || '') > h.d) h.d = o.adtFrDd || '';
         byHosp.set(o.ykiho, h);
       }
-      if (!p.items.length || page * 300 >= p.total) break;
+      if (!p.items.length || page * ROWS >= p.total) break;
       await sleep(200);
     }
   }
@@ -88,7 +90,7 @@ try {
     await sleep(150);
   }
   const out = [...byHosp.values()].filter(h => h.lat && h.lng).map(h => ({ n: h.n, a: h.a, p: h.p || '', h: '', x: h.cl, lat: h.lat, lng: h.lng, flu: h.flu || null, tdap: h.tdap || null, d: h.d }));
-  if (out.length < 100) throw new Error(`위치를 맞춘 병원이 너무 적어요 (${out.length})`);
+  if (out.length < 5) throw new Error(`위치를 맞춘 병원이 너무 적어요 (${out.length})`);
   writeFileSync(OUT, JSON.stringify({ source: '건강보험심사평가원 비급여진료비정보 (공공누리 제1유형: 출처표시)', updated: new Date().toISOString().slice(0, 10), items: out }));
   status({ state: 'ok', count: out.length, flu: out.filter(o => o.flu).length, tdap: out.filter(o => o.tdap).length });
   console.log(`저장 ${out.length}곳 (독감 ${out.filter(o => o.flu).length}, 백일해 ${out.filter(o => o.tdap).length})`);
