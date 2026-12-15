@@ -19,7 +19,7 @@ function parse(txt) {
 async function call(url, params, tries = 4) {
   for (let t = 1; ; t++) {
     try {
-      const r = await fetch(`${url}?${new URLSearchParams({ serviceKey: KEY, ...params })}`, { signal: AbortSignal.timeout(60000) });
+      const r = await fetch(`${url}?${new URLSearchParams({ serviceKey: KEY, ...params })}`, { signal: AbortSignal.timeout(+process.env.TIMEOUT_MS || 150000) });
       const txt = await r.text(); const p = parse(txt);
       if (!r.ok || (p.code && !['00', '0'].includes(p.code))) throw Object.assign(new Error(`${r.status} ${p.code || ''} ${p.msg || txt.slice(0, 80)}`), { http: r.status, body: txt.slice(0, 200) });
       return p;
@@ -47,14 +47,18 @@ try {
   if (!FLU.length && !TDAP.length) throw new Error('독감·백일해 항목 코드를 찾지 못했어요');
 
   console.log('병원별 가격 받기');
-  const [sumOp] = await firstOk(['getNonPaymentItemHospList2', 'getNonPaymentItemHospList', 'getNonPaymentItemHospSumList'], { pageNo: 1, numOfRows: 1, itemCd: (FLU[0] || TDAP[0]).npayCd });
+  // 병원별 가격 오퍼레이션 (느려서 넉넉히 기다려요)
+  const sumOp = 'getNonPaymentItemHospList2';
+  const T0 = Date.now(), BUDGET = 50 * 60e3; let cut = false;
   const byHosp = new Map();
   let fails = 0;
   for (const [kind, list] of [['flu', FLU], ['tdap', TDAP]]) for (const c of list) {
-    for (let page = 1; page < 400; page++) {
+    for (let page = 1; page < 1000; page++) {
+      if (Date.now() - T0 > BUDGET) { cut = true; break; }
       let p;
-      try { p = await call(`${BASE}/${sumOp}`, { pageNo: page, numOfRows: 500, itemCd: c.npayCd }, 6); }
-      catch (e) { fails++; console.log(`  ${c.npayCd} ${page}쪽 건너뜀: ${String(e.message).slice(0, 60)}`); if (fails > 30) throw e; continue; }
+      try { p = await call(`${BASE}/${sumOp}`, { pageNo: page, numOfRows: 300, itemCd: c.npayCd }, 6); }
+      catch (e) { fails++; console.log(`  ${c.npayCd} ${page}쪽 건너뜀: ${String(e.message).slice(0, 60)}`); if (fails > 30) throw e; if (page === 1) break; continue; }
+      if (page === 1) console.log(`  ${c.npayCd}: ${p.total}건`);
       for (const o of p.items) {
         const lo = +o.minPrc || +o.curAmt || 0, hi = +o.maxPrc || lo; if (!o.ykiho || !lo) continue;
         const h = byHosp.get(o.ykiho) || { n: o.yadmNm, a: `${o.sidoCdNm || ''} ${o.sgguCdNm || ''}`.trim(), cl: o.clCdNm || '', d: '' };
@@ -62,11 +66,11 @@ try {
         if ((o.adtFrDd || '') > h.d) h.d = o.adtFrDd || '';
         byHosp.set(o.ykiho, h);
       }
-      if (!p.items.length || page * 500 >= p.total) break;
+      if (!p.items.length || page * 300 >= p.total) break;
       await sleep(200);
     }
   }
-  console.log(`가격이 있는 병원 ${byHosp.size}곳 (건너뛴 쪽 ${fails})`);
+  console.log(`가격이 있는 병원 ${byHosp.size}곳 (건너뛴 쪽 ${fails}${cut ? ', 시간이 넘어 일부만' : ''})`);
 
   console.log('병원 위치 맞추기');
   let matched = 0;
