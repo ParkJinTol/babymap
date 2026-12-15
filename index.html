@@ -176,6 +176,12 @@ button,a,input,.chip,.opt{touch-action:manipulation;-webkit-tap-highlight-color:
 .pop .fbb{min-height:34px;padding:0 10px;border-radius:17px;border:1.5px dashed #d9d2cb;background:transparent;color:inherit;font:600 12.5px/1 inherit;cursor:pointer}
 .pop .fbb[aria-pressed=true]{border-style:solid;border-color:#ef6f6c;background:#fdeceb;color:#2b2630}
 .pop .fbb b{font-weight:800}
+.pop .price{margin:8px 0;padding:8px 10px;border-radius:10px;background:light-dark(#e9f7f4,#18302b)}
+.pop .price b{color:#0f9d8a}
+.pop .price small{display:block;margin-top:4px;color:var(--mute);font-size:11.5px;line-height:1.45}
+i.low{font-style:normal;font-size:11px;font-weight:800;color:#fff;background:#e5484d;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.list .pr{color:#0f9d8a}
+li.help.src{font-size:11.5px;color:var(--mute);padding:6px 4px}
 .chip.tog[aria-pressed=false]{opacity:.7}
 .chip.tog[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip.tog[aria-pressed=true] b{color:inherit}
@@ -233,7 +239,7 @@ li .nm .open{font-style:normal;font-size:11px;font-weight:700;color:#2f9e44;marg
   <ul class="places" id="places" role="listbox" hidden></ul>
  </div>
  <section><h2 id="listTitle">가까운 곳</h2><ol id="list"></ol><nav class="pager" id="pager" aria-label="목록 페이지"></nav></section>
- <p class="credit">데이터 출처: 공공데이터포털(행정안전부 공중화장실정보 등). 실제 운영 여부는 방문 전 확인해 주세요.</p>
+ <p class="credit">데이터 출처: 공공데이터포털(행정안전부 공중화장실정보 등), 접종 가격: 건강보험심사평가원 비급여진료비정보(공공누리 제1유형), 역 엘리베이터: © OpenStreetMap 기여자, 날씨: Open-Meteo. 실제 운영 여부는 방문 전 확인해 주세요.</p>
  <section class="intro">
   <h2>아기랑 지도는 이런 곳이에요</h2>
   <p>아이와 외출할 때 필요한 수유실, 기저귀 교환대가 있는 화장실, 밤과 휴일에 진료하는 소아과, 응급실, 문 연 약국, 어린이 놀이시설을 공공데이터로 모아 한 지도에서 보여 줘요. 위쪽에서 주소를 검색하거나 '내 위치'를 누르면 가까운 순으로 볼 수 있어요.</p>
