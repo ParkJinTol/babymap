@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: '43 18 * * 0'     # 매주 월요일 새벽 3시 43분(한국 시간)
   workflow_dispatch:
+    inputs:
+      probe:
+        description: 'API 확인만'
+        default: ''
 
 permissions:
   contents: write
@@ -26,7 +30,8 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           FORCE: '1'
-        run: node scripts/sync-vaxprice.mjs
+          PROBE: ${{ inputs.probe }}
+        run: if [ -n "$PROBE" ]; then node scripts/probe-vaxprice.mjs; exit 1; fi; node scripts/sync-vaxprice.mjs
       - name: 저장하고 지도 다시 배포
         env:
           GH_TOKEN: ${{ github.token }}
