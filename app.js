@@ -16,11 +16,16 @@ const CATS = {
   obgy:   { label: '산부인과',        hex: '#9b59b6', file: 'data/obgy.json',    x: '종류' },
   er:     { label: '응급실',          hex: '#d93025', file: 'data/er.json',      x: '구분' },
   pharm:  { label: '야간·휴일 약국',  hex: '#2f9e44', file: 'data/pharm.json',   x: '여는 때' },
-  play:   { label: '어린이 놀이시설', hex: '#0b8fd1', file: 'data/play.json',    x: '구분' }
+  play:   { label: '어린이 놀이시설', hex: '#0b8fd1', file: 'data/play.json',    x: '구분' },
+  moon:   { label: '달빛어린이병원',  hex: '#f2a900', file: '',                  x: '진료' },          // 야간 소아진료 중 달빛어린이병원만
+  kids:   { label: '키즈카페',        hex: '#ff7eb6', kakao: ['키즈카페'],         x: '분류' },          // 카카오 장소 검색
+  lib:    { label: '어린이도서관·문화센터', hex: '#6c8e2f', kakao: ['어린이도서관', '문화센터'], x: '분류' },
+  elev:   { label: '역 엘리베이터',   hex: '#5b6170', file: 'data/elevator.json', x: '위치' },         // OpenStreetMap
+  place:  { label: '검색한 장소',     hex: '#555b66', hidden: true,              x: '분류' }
 };
 for (const c of Object.values(CATS)) c.color = c.hex;
-const on = { nurse: true, diaper: true, night: false, peds: false, obgy: false, er: false, pharm: false, play: false }; // 처음엔 수유실·기저귀 교환대만 켜요
-const rows = { nurse: [], diaper: [], night: [], peds: [], obgy: [], er: [], pharm: [], play: [] };
+const on = { nurse: true, diaper: true, night: false, peds: false, obgy: false, er: false, pharm: false, play: false, moon: false, kids: false, lib: false, elev: false, place: false }; // 처음엔 수유실·기저귀 교환대만 켜요
+const rows = { nurse: [], diaper: [], night: [], peds: [], obgy: [], er: [], pharm: [], play: [], moon: [], kids: [], lib: [], elev: [], place: [] };
 
 /* ---------- 지금 문 연 곳 ----------
    시간 글자를 읽어서 지금 열려 있는지 판단해요. 알 수 없으면 null */
@@ -54,6 +59,7 @@ const PAGE = 10; let listPage = 1, lastBaseKey = '';
 let geoMsg = '', ref = null, picking = false, map = null, clusterer = null, refMarker = null, pop = null, geocoder = null, points = [];
 const geoCache = new Map(); let geoBusy = false;
 const $ = id => document.getElementById(id);
+const say = t => { const el = $('status'); if (el) el.textContent = t; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dist = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r; const s = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(s)); };
 const fmt = k => k < 1 ? Math.round(k * 1000) + 'm' : k.toFixed(1) + 'km';
@@ -92,6 +98,7 @@ if (CFG.ADSENSE_CLIENT) {
 /* ---------- 데이터 ---------- */
 async function loadData() {
   for (const [k, c] of Object.entries(CATS)) {
+    if (!c.file) continue;
     try {
       const r = await fetch(c.file, { cache: 'no-cache' });
       if (!r.ok) continue;
@@ -110,7 +117,8 @@ async function loadData() {
     $('syncText').textContent = s.length >= 12 ? `공공데이터 ${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)} 기준` : '';
   } catch (e) { $('syncText').textContent = ''; }
   // 데이터가 아직 없는 분류는 버튼에 '준비 중' 표시
-  for (const k of Object.keys(CATS)) CATS[k].empty = !rows[k].length;
+  rows.moon = rows.night.filter(r => /달빛/.test(r.x)).map(r => ({ ...r }));
+  for (const k of Object.keys(CATS)) CATS[k].empty = !CATS[k].kakao && !rows[k].length;
   render(); fitAll(); geoNearby(); geoKeywords();
 }
 
@@ -130,13 +138,16 @@ function popupHtml(p) {
     (p.a ? `<div>${esc(p.a)}</div>` : '') + (p.x ? `<div>${esc(c.x)}: ${esc(p.x)}</div>` : '') +
     (p.h ? `<div>시간: ${esc(p.h)}</div>` : '') + (p.p ? `<div>전화: <a class="tel" href="tel:${esc(p.p.replace(/[^0-9+]/g, ''))}">${esc(p.p)}</a></div>` : '') +
     (ref ? `<div>기준점에서 ${fmt(dist(ref, p))}</div>` : '') +
-    `<div class="links"><a href="https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}" target="_blank" rel="noopener">카카오맵 길찾기</a>` +
-    `<a href="https://map.naver.com/p/search/${encodeURIComponent(p.a || p.n)}" target="_blank" rel="noopener">네이버지도</a></div>` +
+    `<div class="links"><a class="go" href="https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lng}" target="_blank" rel="noopener">🧭 길찾기</a>` +
+    `<a href="https://map.naver.com/p/search/${encodeURIComponent(p.a || p.n)}" target="_blank" rel="noopener">네이버지도</a>` +
+    (['peds', 'night', 'moon'].includes(p.c) ? `<a href="https://nip.kdca.go.kr/irhp/index.jsp" target="_blank" rel="noopener">💉 예방접종 병원 확인</a>` : '') + `</div>` +
+    `<div class="fb" data-fb="${esc(fbId(p))}" aria-label="다녀온 분들의 한마디">${fbKinds(p).map(([k, l]) => `<button type="button" class="fbb" data-k="${k}">${l} <b>·</b></button>`).join('')}</div>` +
     `<div class="acts"><button type="button" class="act fav" aria-pressed="${fav}">${fav ? '★ 저장됨' : '☆ 저장'}</button>` +
     `<button type="button" class="act share">공유</button>` +
     (CFG.REPORT_EMAIL ? `<button type="button" class="act report">정보가 달라요</button>` : '') + `</div></div>`;
 }
 function bindPop(root, p) {
+  bindFb(root, p);
   root.querySelector('.fav').onclick = e => {
     const k = favKey(p); favs.has(k) ? favs.delete(k) : favs.add(k); saveFavs();
     const on2 = favs.has(k); e.currentTarget.setAttribute('aria-pressed', on2); e.currentTarget.textContent = on2 ? '★ 저장됨' : '☆ 저장';
@@ -200,6 +211,7 @@ function render() {
       if (r.lat == null || r.dup) continue;
       if (onlyOpen && openNow(r.h) !== true) continue;
       if (onlyFav && !favs.has(favKey({ ...r, c: k }))) continue;
+      if (k === 'nurse' && nurseF.size && ![...nurseF].every(f => NURSE_F[f].re.test(r.x + ' ' + r.n))) continue;
       if (q && !(r.n.includes(q) || r.a.includes(q))) continue;
       points.push({ ...r, c: k });
     }
@@ -218,8 +230,10 @@ function renderChips() {
   $('chips').innerHTML =
     `<button class="chip tog" data-t="open" aria-pressed="${onlyOpen}">🕐 지금 문 연 곳</button>` +
     `<button class="chip tog" data-t="fav" aria-pressed="${onlyFav}">★ 즐겨찾기 <b>${favs.size}</b></button>` +
-    Object.entries(CATS).filter(([k, c]) => !c.empty).map(([k, c]) => // 데이터가 아직 없는 분류(준비 중)는 숨겨요
-    `<button class="chip" data-k="${k}" aria-pressed="${on[k]}" title="${c.empty ? '데이터 준비 중' : ''}"><span class="dot" style="background:${c.color}"></span>${esc(c.label)} <b>${c.empty ? '준비 중' : rows[k].length.toLocaleString()}</b></button>`).join('');
+    Object.entries(CATS).filter(([k, c]) => !c.empty && !c.hidden).map(([k, c]) => // 데이터가 아직 없는 분류(준비 중)는 숨겨요
+    `<button class="chip" data-k="${k}" aria-pressed="${on[k]}"><span class="dot" style="background:${c.color}"></span>${esc(c.label)} <b>${c.kakao ? (on[k] ? rows[k].length.toLocaleString() : '주변') : rows[k].length.toLocaleString()}</b></button>`).join('') +
+    // 수유실 세부 조건 (수유실을 켰을 때만)
+    (on.nurse ? `<span class="subchips" role="group" aria-label="수유실 조건">` + Object.entries(NURSE_F).map(([k, f]) => `<button class="chip sub" data-nf="${k}" aria-pressed="${nurseF.has(k)}">${f.l}</button>`).join('') + `</span>` : '');
 }
 function renderList() {
   const base = ref || center();
@@ -338,9 +352,118 @@ $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   if (b.dataset.t === 'open') { onlyOpen = !onlyOpen; $('status').textContent = onlyOpen ? '운영시간 정보가 있고 지금 열려 있는 곳만 보여요. (병원·소아과 등 시간 정보가 없는 곳은 빠져요)' : ''; }
   else if (b.dataset.t === 'fav') { onlyFav = !onlyFav; if (onlyFav && !favs.size) $('status').textContent = '아직 즐겨찾기가 없어요. 장소 정보 창에서 ☆ 저장을 눌러 주세요.'; }
-  else on[b.dataset.k] = !on[b.dataset.k];
+  else if (b.dataset.nf) { nurseF.has(b.dataset.nf) ? nurseF.delete(b.dataset.nf) : nurseF.add(b.dataset.nf); if (nurseF.size) say('수유실 설명에 그 조건이 적혀 있는 곳만 보여요. (정보가 없는 곳은 빠질 수 있어요)'); }
+  else { on[b.dataset.k] = !on[b.dataset.k]; if (CATS[b.dataset.k]?.kakao && on[b.dataset.k]) kakaoCats(true); }
   render();
 });
+
+/* ---------- 수유실 세부 조건 (설명 글에 적힌 내용으로 걸러요) ---------- */
+const NURSE_F = {
+  dad:    { l: '👨 아빠도 이용', re: /남성|아빠|부모\s*공용|가족\s*(모두|공용)|남녀/ },
+  diaper: { l: '🧷 기저귀교환대', re: /기저귀/ },
+  solo:   { l: '🚪 단독 사용', re: /단독|1인|독립/ },
+  water:  { l: '💧 온수·정수기', re: /온수|정수기|분유\s*물/ },
+  micro:  { l: '🔥 전자레인지', re: /전자레인지|젖병\s*소독/ }
+};
+const nurseF = new Set();
+
+/* ---------- 카카오 장소 검색으로 채우는 분류 (키즈카페, 어린이도서관·문화센터) ----------
+   지도를 옮길 때마다 보이는 범위 안을 다시 찾아요 (같은 범위는 다시 찾지 않아요). */
+let kcKey = '', kcBusy = false;
+function kakaoCats(force) {
+  if (!map || !kakao.maps.services) return;
+  const want = Object.entries(CATS).filter(([k, c]) => c.kakao && on[k]); if (!want.length) return;
+  if (map.getLevel() > 7) { say('키즈카페·도서관은 지도를 조금 더 확대하면 찾아요.'); return; }
+  const b = map.getBounds(), key = want.map(w => w[0]).join(',') + '@' + b.toString();
+  if (!force && key === kcKey) return; kcKey = key;
+  if (kcBusy) return; kcBusy = true;
+  const ps = new kakao.maps.services.Places(), jobs = [];
+  for (const [k, c] of want) for (const kw of c.kakao) jobs.push(new Promise(res => {
+    const got = []; let page = 1;
+    const run = () => ps.keywordSearch(kw, (data, st, pg) => {
+      if (st === kakao.maps.services.Status.OK) got.push(...data);
+      if (st === kakao.maps.services.Status.OK && pg.hasNextPage && page < 3) { page++; pg.nextPage(); } else res([k, got]);
+    }, { bounds: b, size: 15 });
+    run();
+  }));
+  Promise.all(jobs).then(list => {
+    for (const [k, got] of list) {
+      const seen = new Map(rows[k].map(r => [r.kid, r]));
+      for (const d of got) if (!seen.has(d.id)) seen.set(d.id, { n: d.place_name, a: d.road_address_name || d.address_name, p: d.phone || '', h: '', x: (d.category_name || '').split(' > ').slice(-1)[0], q: '', area: '', lat: +d.y, lng: +d.x, s: 'kakao', kid: d.id });
+      rows[k] = [...seen.values()].slice(-400);   // 너무 많아지지 않게 최근 것만
+    }
+    kcBusy = false; render();
+  }).catch(() => { kcBusy = false; });
+}
+
+/* ---------- 다녀온 분들의 한마디 (버튼 한 번, 글 없이 숫자만) ----------
+   Firestore placefb/{장소} 문서의 숫자를 1씩만 올려요. 같은 폰에서는 장소마다 한 번만 눌러요. */
+const FB_FS = 'https://firestore.googleapis.com/v1/projects/woodybori/databases/(default)/documents';
+const FB_KEY = 'AIzaSyAI4HX1D63hQSQMol5-CIG455UMY-YUn_0';
+function hashStr(t) { let h = 2166136261 >>> 0; for (const ch of t) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
+function fbId(p) { return p.kid ? `k-${String(p.kid).replace(/[^0-9a-z]/gi, '').toLowerCase()}` : `${p.c}-${hashStr(p.n + '|' + p.a)}`; }
+function fbKinds(p) {
+  if (p.c === 'place') return [['chair', '🪑 아기 의자 있어요'], ['nokids', '🚫 노키즈존'], ['good', '👍 아기랑 가기 좋아요']];
+  if (['nurse', 'diaper'].includes(p.c)) return [['clean', '✨ 깨끗해요'], ['busy', '👥 붐벼요'], ['wrong', '⚠️ 없어졌어요·달라요']];
+  return [['good', '👍 좋아요'], ['busy', '👥 붐벼요'], ['wrong', '⚠️ 정보가 달라요']];
+}
+const fbVoted = () => { try { return JSON.parse(localStorage.getItem('babymap.fb') || '{}'); } catch (e) { return {}; } };
+async function bindFb(root, p) {
+  const box = root.querySelector('.fb'); if (!box) return;
+  const id = box.dataset.fb, voted = fbVoted();
+  const paint = f => box.querySelectorAll('.fbb').forEach(b => {
+    const k = b.dataset.k, n = +(f?.[k]?.integerValue || 0);
+    b.querySelector('b').textContent = n ? n.toLocaleString() : '';
+    b.setAttribute('aria-pressed', String(!!voted[id + ':' + k]));
+  });
+  paint(null);
+  try { const r = await fetch(`${FB_FS}/placefb/${id}?key=${FB_KEY}`); if (r.ok) paint((await r.json()).fields); } catch (e) {}
+  box.onclick = async e => {
+    const b = e.target.closest('.fbb'); if (!b) return; const k = b.dataset.k;
+    if (voted[id + ':' + k]) { say('이미 눌렀어요. 고마워요!'); return; }
+    try {
+      const r = await fetch(`${FB_FS}:commit?key=${FB_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ writes: [{ transform: { document: `projects/woodybori/databases/(default)/documents/placefb/${id}`,
+          fieldTransforms: [{ fieldPath: k, increment: { integerValue: '1' } }, { fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] } }] }) });
+      if (!r.ok) throw new Error(r.status);
+      const n = +((await r.json()).writeResults?.[0]?.transformResults?.[0]?.integerValue || 0);
+      voted[id + ':' + k] = 1; try { localStorage.setItem('babymap.fb', JSON.stringify(voted)); } catch (e2) {}
+      b.querySelector('b').textContent = n.toLocaleString(); b.setAttribute('aria-pressed', 'true');
+      say('알려 주셔서 고마워요! 다른 부모님께 큰 도움이 돼요.');
+    } catch (e2) { say('지금은 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
+  };
+}
+
+$('wx').addEventListener('click', () => {
+  const el = $('wx'); say(el.title);
+  if (el.dataset.indoor && !on.kids) { on.kids = true; if (on.play) on.play = false; kakaoCats(true); render(); say(el.title + ' · 실내에서 놀 수 있는 키즈카페를 켰어요.'); }
+});
+/* ---------- 오늘 날씨·미세먼지 (Open-Meteo, 키 없이 무료) ----------
+   지도 가운데(또는 내 위치) 기준. 30분마다, 3km 이상 옮겼을 때만 다시 받아요.
+   미세먼지 등급은 우리나라 기준: PM10 30/80/150, PM2.5 15/35/75 */
+let wxAt = 0, wxPos = null;
+const WX = { 0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️', 45: '🌫️', 48: '🌫️', 51: '🌦️', 53: '🌦️', 55: '🌦️', 61: '🌧️', 63: '🌧️', 65: '🌧️', 71: '🌨️', 73: '🌨️', 75: '🌨️', 80: '🌦️', 81: '🌧️', 82: '⛈️', 95: '⛈️' };
+const pmGrade = (v, lim) => v == null ? -1 : v <= lim[0] ? 0 : v <= lim[1] ? 1 : v <= lim[2] ? 2 : 3;
+const GRADE = ['좋음', '보통', '나쁨', '매우 나쁨'];
+async function weather() {
+  const c = ref || center();
+  if (wxPos && Date.now() - wxAt < 30 * 60e3 && dist(wxPos, c) < 3) return;
+  wxAt = Date.now(); wxPos = c;
+  try {
+    const q = `latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&timezone=Asia%2FSeoul`;
+    const [w, a] = await Promise.all([
+      fetch(`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1`).then(r => r.json()),
+      fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=pm10,pm2_5`).then(r => r.json())
+    ]);
+    const t = Math.round(w.current?.temperature_2m), code = w.current?.weather_code, rain = w.daily?.precipitation_probability_max?.[0];
+    const g = Math.max(pmGrade(a.current?.pm10, [30, 80, 150]), pmGrade(a.current?.pm2_5, [15, 35, 75]));
+    const indoor = g >= 2 || (w.current?.precipitation > 0) || rain >= 60 || t <= -5 || t >= 33;
+    const el = $('wx'); if (!el) return;
+    el.innerHTML = `${WX[code] || '🌡️'} ${Number.isFinite(t) ? t + '°' : ''} · 미세먼지 <b class="g${g}">${GRADE[g] || '-'}</b>${indoor ? ' · <u>실내 놀이 추천</u>' : ''}`;
+    el.title = `최고 ${Math.round(w.daily?.temperature_2m_max?.[0])}° / 최저 ${Math.round(w.daily?.temperature_2m_min?.[0])}° · 비 올 확률 ${rain ?? '-'}% · PM10 ${Math.round(a.current?.pm10)} · PM2.5 ${Math.round(a.current?.pm2_5)}㎍/㎥ (Open-Meteo, 참고용)`;
+    el.dataset.indoor = indoor ? '1' : ''; el.hidden = false;
+  } catch (e) { /* 날씨를 못 받아도 지도는 그대로 */ }
+}
 /* ---------- 주소·장소 검색 + 자동완성 ----------
    입력하면 아래에 추천 목록이 나와요 (지도에 있는 시설 + 카카오 장소/주소).
    ↑↓로 고르고 Tab·Enter·클릭으로 선택하면 그 위치로 이동해요. Esc로 닫기. */
@@ -367,7 +490,11 @@ function pickSugg(i) {
   if (p.c) { if (map) { map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); } setRef(p.lat, p.lng, p.name); openPop({ ...p.row, c: p.c }); }
   else goTo(p);
 }
-function goTo(p) { if (map && map.getLevel() > 4) map.setLevel(4); setRef(p.lat, p.lng, p.name); $('status').textContent = `'${p.name}' 주변이에요. 가까운 곳을 아래에서 확인하세요.`; }
+function goTo(p) {
+  if (map && map.getLevel() > 4) map.setLevel(4); setRef(p.lat, p.lng, p.name); $('status').textContent = `'${p.name}' 주변이에요. 가까운 곳을 아래에서 확인하세요.`;
+  // 식당·카페 같은 장소면 정보 창을 열어서 '아기 의자 있어요 / 노키즈존' 제보를 받을 수 있게 해요
+  if (p.id && map) openPop({ c: 'place', n: p.name, a: p.addr || '', p: p.tel || '', x: p.cat || '', h: '', lat: p.lat, lng: p.lng, kid: String(p.id) });
+}
 function localMatches(q) {
   const out = [];
   for (const k of Object.keys(CATS)) for (const r of rows[k]) {
@@ -383,7 +510,7 @@ function fetchSugg(q, done) {
   if (!window.kakao || !kakao.maps.services) { done(seq, local); return; }
   const S = kakao.maps.services.Status;
   new kakao.maps.services.Places().keywordSearch(q, (res, st) => {
-    const places = st === S.OK ? res.slice(0, 7).map(r => ({ name: r.place_name, addr: r.road_address_name || r.address_name, lat: +r.y, lng: +r.x })) : [];
+    const places = st === S.OK ? res.slice(0, 7).map(r => ({ name: r.place_name, addr: r.road_address_name || r.address_name, lat: +r.y, lng: +r.x, id: r.id, cat: (r.category_name || '').split(' > ').slice(-1)[0], tel: r.phone || '' })) : [];
     if (places.length) { done(seq, local.concat(places)); return; }
     geocoder.addressSearch(q, (res2, st2) => {
       const addrs = st2 === S.OK ? res2.slice(0, 5).map(r => ({ name: r.road_address?.address_name || r.address_name, addr: r.address?.address_name || '', lat: +r.y, lng: +r.x })) : [];
@@ -524,7 +651,7 @@ function initMap() {
   pop = new kakao.maps.CustomOverlay({ yAnchor: 1, zIndex: 20 });
   geocoder = new kakao.maps.services.Geocoder();
   kakao.maps.event.addListener(map, 'click', e => { if (!picking) { if (mq.matches) closePop(); return; } const ll = e.latLng; finishPick(ll.getLat(), ll.getLng()); });
-  kakao.maps.event.addListener(map, 'idle', () => { if (!ref) renderList(); geoNearby(); geoKeywords(); });
+  kakao.maps.event.addListener(map, 'idle', () => { if (!ref) renderList(); geoNearby(); geoKeywords(); kakaoCats(); weather(); });
   loadData().then(autoLocate);
 }
 if (window.kakao && kakao.maps && kakao.maps.load) kakao.maps.load(initMap);

@@ -60,8 +60,14 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: node scripts/sync-play.mjs
 
+      - name: 역 엘리베이터 받기 (OpenStreetMap, 일주일에 한 번)
+        id: sync5
+        if: github.event_name != 'push' || hashFiles('data/status-elev.json') == ''
+        continue-on-error: true
+        run: node scripts/sync-elevator.mjs
+
       - name: 받은 데이터 저장
-        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped' || steps.sync3.outcome != 'skipped' || steps.sync4.outcome != 'skipped'
+        if: steps.sync.outcome != 'skipped' || steps.sync2.outcome != 'skipped' || steps.sync3.outcome != 'skipped' || steps.sync4.outcome != 'skipped' || steps.sync5.outcome != 'skipped'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -165,6 +165,17 @@ button,a,input,.chip,.opt{touch-action:manipulation;-webkit-tap-highlight-color:
 .pop .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pop .act{min-height:36px;padding:0 12px;border-radius:18px;border:1.5px solid #d9d2cb;background:#fff;color:#2b2630;font:600 13px/1 inherit;cursor:pointer}
 .pop .act.fav[aria-pressed=true]{background:#fff4d6;border-color:#f2a900}
+.wx{display:flex;align-items:center;gap:6px;width:100%;min-height:38px;margin:0 0 8px;padding:0 12px;border:0;border-radius:12px;background:light-dark(#f3f0fb,#2a2633);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.wx .g0{color:#1f7ae0}.wx .g1{color:#2f9e44}.wx .g2{color:#e08a1e}.wx .g3{color:#d93025}
+.wx u{text-decoration:none;font-weight:700;color:#ff5c9a}
+.subchips{display:contents}
+.chip.sub{min-height:36px;font-size:13px;border-style:dashed}
+.chip.sub[aria-pressed=true]{opacity:1;border-style:solid;background:light-dark(#fdeceb,#3a2423);border-color:#ef6f6c}
+.pop .links a.go{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:18px;background:#fee500;color:#191919;font-weight:700;text-decoration:none;margin-right:6px}
+.pop .fb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pop .fbb{min-height:34px;padding:0 10px;border-radius:17px;border:1.5px dashed #d9d2cb;background:transparent;color:inherit;font:600 12.5px/1 inherit;cursor:pointer}
+.pop .fbb[aria-pressed=true]{border-style:solid;border-color:#ef6f6c;background:#fdeceb;color:#2b2630}
+.pop .fbb b{font-weight:800}
 .chip.tog[aria-pressed=false]{opacity:.7}
 .chip.tog[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip.tog[aria-pressed=true] b{color:inherit}
@@ -204,6 +215,7 @@ li .nm .open{font-style:normal;font-size:11px;font-weight:700;color:#2f9e44;marg
 <main>
 <aside>
  <div>
+  <button type="button" class="wx" id="wx" hidden></button>
   <div class="chips" id="chips"></div>
   <div class="sync" id="sync"><span id="syncText">데이터를 불러오는 중…</span></div>
  </div>
