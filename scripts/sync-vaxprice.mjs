@@ -5,6 +5,9 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const KEY = (process.env.DATA_GO_KR_KEY || '').trim();
 const BASE = 'https://apis.data.go.kr/B551182/nonPaymentDamtInfoService';
 const HOSP = 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList';
+// 지금은 서울만 받아요 (SIDO=전국 이면 전체). 서울 시도코드 110000
+const SIDO = process.env.SIDO || '110000', SIDO_NM = SIDO === '110000' ? '서울' : '';
+const area = SIDO === '전국' ? {} : { sidoCd: SIDO };
 const OUT = 'data/vaxprice.json', STATUS = 'data/status-vaxprice.json';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const status = o => writeFileSync(STATUS, JSON.stringify({ ...o, at: Date.now() }));
@@ -56,10 +59,11 @@ try {
     for (let page = 1; page < 1000; page++) {
       if (Date.now() - T0 > BUDGET) { cut = true; break; }
       let p;
-      try { p = await call(`${BASE}/${sumOp}`, { pageNo: page, numOfRows: 300, itemCd: c.npayCd }, 6); }
+      try { p = await call(`${BASE}/${sumOp}`, { pageNo: page, numOfRows: 300, itemCd: c.npayCd, ...area }, 6); }
       catch (e) { fails++; console.log(`  ${c.npayCd} ${page}쪽 건너뜀: ${String(e.message).slice(0, 60)}`); if (fails > 30) throw e; if (page === 1) break; continue; }
       if (page === 1) console.log(`  ${c.npayCd}: ${p.total}건`);
       for (const o of p.items) {
+        if (SIDO_NM && o.sidoCdNm && !o.sidoCdNm.includes(SIDO_NM)) continue;
         const lo = +o.minPrc || +o.curAmt || 0, hi = +o.maxPrc || lo; if (!o.ykiho || !lo) continue;
         const h = byHosp.get(o.ykiho) || { n: o.yadmNm, a: `${o.sidoCdNm || ''} ${o.sgguCdNm || ''}`.trim(), cl: o.clCdNm || '', d: '' };
         const cur = h[kind]; h[kind] = cur ? [Math.min(cur[0], lo), Math.max(cur[1], hi)] : [lo, hi];
@@ -75,7 +79,7 @@ try {
   console.log('병원 위치 맞추기');
   let matched = 0;
   for (let page = 1; page < 120 && matched < byHosp.size; page++) {
-    const p = await call(HOSP, { pageNo: page, numOfRows: 1000 });
+    const p = await call(HOSP, { pageNo: page, numOfRows: 1000, ...area });
     for (const o of p.items) { const h = byHosp.get(o.ykiho); if (h && !h.lat) { h.lat = +(+o.YPos).toFixed(6); h.lng = +(+o.XPos).toFixed(6); h.a = o.addr || h.a; h.p = o.telno || ''; matched++; } }
     if (!p.items.length || page * 1000 >= p.total) break;
     await sleep(150);
