@@ -74,12 +74,16 @@ async function metro() {
 async function highway() {
   const out = [];
   let pages = 1, total = 0, rows = 99;
+  // 전체 건수는 1건만 요청해서 먼저 알아 둬요 (99건 요청은 고장 난 기록이 섞이면 1쪽부터 서버 오류가 나요)
+  const head = await getJson(`${EX}?${new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: 1, pageNo: 1 })}`, '휴게소 건수');
+  const headCount = +(head.count || 0);
+  if (headCount) pages = Math.ceil(headCount / rows);
   for (let page = 1; page <= pages && page < 60; page++) {
     const q = new URLSearchParams({ key: EX_KEY, type: 'json', numOfRows: rows, pageNo: page });
     let j;
     try { j = await getJson(`${EX}?${q}`, `휴게소 ${page}쪽`); }
     catch (e) {
-      if (page === 1) throw e;
+      if (/SERVICE_KEY|NOT_REGISTERED|DEADLINE|ACCESS_DENIED|PERMISSION|등록되지|인증/i.test(e.message)) throw e;
       // 이 쪽은 서버 오류가 나요. 9건씩 잘게 나눠 다시 받아서(99 = 9×11) 문제 있는 몇 건만 건너뛰어요
       const sub = [];
       for (let k = 1; k <= 11; k++) {
@@ -104,11 +108,11 @@ async function highway() {
         await sleep(150);
       }
       console.log(`  휴게소 ${page}쪽: 나눠서 ${sub.length}건 받음`);
-      j = { _items: sub };
+      j = { _items: sub, count: headCount, pageSize: pages };
     }
     let items = j._items || findArray(j) || [];
     if (page === 1) {
-      const count = +(j.count || 0); pages = +(j.pageSize || 1);
+      const count = +(j.count || headCount || 0); pages = +(j.pageSize || pages || 1);
       console.log(`휴게소 편의시설: 전체 ${count}건, ${pages}쪽 / 항목: ${items[0] ? Object.keys(items[0]).join(', ') : '-'}`);
       // 2쪽부터 오류가 나는 경우가 있어서, 전체 건수를 한 번에 요청해 봐요
       if (pages > 1 && count) {
