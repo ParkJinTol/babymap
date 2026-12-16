@@ -36,21 +36,9 @@ async function firstOk(names, params) {
   throw last;
 }
 try {
-  console.log('비급여 항목 코드 찾기');
-  const [codeOp] = await firstOk(['getNonPaymentItemCodeList2', 'getNonPaymentItemCodeList', 'getNonPaymentItemCdList'], { pageNo: 1, numOfRows: 10 });
-  const codes = [];
-  for (let page = 1; page < 40; page++) {
-    const p = await call(`${BASE}/${codeOp}`, { pageNo: page, numOfRows: 500 });
-    codes.push(...p.items); if (!p.items.length || codes.length >= p.total) break;
-  }
-  const pick = re => codes.filter(c => re.test(String(c.npayKorNm || '').trim()));
-  // 예방접종료 항목만 (b형헤모필루스인플루엔자·인플루엔자 검사료는 빼요)
-  // 일반 코드 2개만 받아요 (제품별 코드는 빼요)
-  const FLU = codes.filter(c => c.npayCd === '1991C060'), TDAP = codes.filter(c => c.npayCd === '1991C100');
-  if (!FLU.length) FLU.push({ npayCd: '1991C060', npayKorNm: '예방접종료/인플루엔자(독감)' });
-  if (!TDAP.length) TDAP.push({ npayCd: '1991C100', npayKorNm: '예방접종료/Tdap' });
-  console.log(`항목 ${codes.length}개 중 독감 ${FLU.length}개, 백일해 ${TDAP.length}개:`, [...FLU, ...TDAP].map(c => `${c.npayCd} ${c.npayKorNm}`).join(' / '));
-  if (!FLU.length && !TDAP.length) throw new Error('독감·백일해 항목 코드를 찾지 못했어요');
+  // 독감·백일해(Tdap) 일반 코드 2개만 써요 (항목 목록 조회는 느리고 자주 실패해서 건너뛰어요)
+  const FLU = [{ npayCd: '1991C060', npayKorNm: '예방접종료/인플루엔자(독감)' }];
+  const TDAP = [{ npayCd: '1991C100', npayKorNm: '예방접종료/Tdap' }];
 
   console.log('병원별 가격 받기');
   // 병원별 가격 오퍼레이션 (느려서 넉넉히 기다려요)
