@@ -1,1 +1,1 @@
-{"state":"error","lastSync":"20261224150312","mode":"update","count":9834,"received":0,"changed":0,"diaperField":"","fields":[],"lastError":"fetch failed"}
+{"state":"partial","lastSync":"20261225075339","count":9260,"received":50000,"total":53780,"lastError":"API 오류: LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR 일일 서비스 요청제한 횟수 초과 에러"}
